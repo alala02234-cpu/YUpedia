@@ -1232,10 +1232,10 @@ function refreshWikiLink(a){
   if(art){
     a.href=ws?'#/article/'+art.id+'/sec/'+encodeURIComponent(ws):'#/article/'+art.id;
     a.dataset.hist=art.title;
-    if(ws&&!art.sections.some(x=>(x.heading||'').trim()===ws)){sp.classList.add('wl-sec-missing');a.title='「'+art.title+'」に「'+ws+'」という目次はありません'}
+    if(ws&&!art.sections.some(x=>(x.heading||'').trim()===ws)){sp.classList.add('wl-sec-missing');void 0}
   }else{
     a.href='#/new/'+encodeURIComponent(t);a.classList.add('wl-missing');
-    a.title='この見出しの記事はまだありません（押すと作成できます）';a.removeAttribute('data-hist');
+    a.removeAttribute('data-hist');
   }
 }
 function resolveWikiLinks(root,cur){
@@ -1247,7 +1247,7 @@ function resolveWikiLinks(root,cur){
     const ok=!!(cur&&cur.sections.some(x=>(x.heading||'').trim()===t));
     a.href='#';a.removeAttribute('target');a.removeAttribute('data-hist');
     a.classList.toggle('wl-missing',!ok);
-    if(ok)a.removeAttribute('title');else a.title='この記事に該当する目次がありません';
+    a.removeAttribute('title');
   });
 }
 function showArticle(a,o){$('#view').innerHTML=articleHTML(a,o);resolveWikiLinks($('#view'),a)}
@@ -1398,7 +1398,7 @@ const GUIDE={id:'guide',title:'YUpediaの使い方',tags:[],sections:[
   '・ロゴ・アイコン画像：ロゴやファビコンが表示されないときは、ここで画像を選ぶとブラウザに保存されます。'].join('\n')},
  {heading:'データのエクスポート・インポート・削除',media:[],html:[
   '・エクスポート：「すべてエクスポート」は、記事・ブックマーク・履歴・設定・画像を1つのファイルに保存します。「記事をエクスポート」は、一覧から選んだ記事だけを保存します。ファイルは自動で圧縮され、「編集履歴を含めない」を選ぶとさらに小さくなります。ときどきバックアップしておくと安心です。',
-  '・他の端末へ共有：共有ページが開き、データのコピー・直接送受信（2台でコードを交換するだけ）から送り方を選べます。送るのは「すべて」か「選んだ記事」です。',
+  '・他の端末へ共有：共有ページが開き、データをコピーして別の端末へ送れます。送るのは「すべて」か「選んだ記事」です。',
   '・インポート：「すべて」のファイルを選ぶと、確認のあと現在のデータがすべて置き換わります。「記事」のファイルを選ぶと、その記事だけが追加されます（同じ記事は上書き、同じ見出しの別の記事がある場合は「（2）」を付けて追加されます）。コピーしたデータは、共有ページの「貼り付けて受け取る」で読み込めます。',
   '・全データ削除：記事・ブックマーク・履歴・設定・一時保存・保存した画像をすべて消します。元に戻せないので、必要ならエクスポートしてから実行してください。',
   '・注意：ブラウザの閲覧データ（サイトデータ）を削除すると、記事も消えてしまいます。'].join('\n')}
@@ -1675,11 +1675,10 @@ async function exportData(ids,light){
   toast('エクスポートしました（記事'+count+'件・'+Math.round(blob.size/1024)+'KB）');
 }
 /* 送り方の選択（共有・コピー・エクスポート・直接送信で共通） */
-const XFER_WORD={export:'エクスポート',copy:'コピー',p2p:'直接送信'};
+const XFER_WORD={export:'エクスポート',copy:'コピー'};
 function doXfer(kind,ids){
   const light=xferLight;
   if(kind==='copy')copyData(ids,light);
-  else if(kind==='p2p')openP2PSend(ids,light);
   else exportData(ids,light);
 }
 function openTransfer(kind){
@@ -1720,91 +1719,7 @@ function renderShare(){
   setTitle('共有 -YUpedia');
   $('#view').innerHTML=`<div class="page"><div class="page-head"><h1 class="h1">共有</h1></div>
   <p class="hint" style="margin:0 0 14px">記事を別の端末へ移す方法を選びます。</p>
-  <div class="card pad set-card"><div class="set-t">① コピーして送る</div><p class="hint" style="margin:0 0 12px">データを文字としてコピーし、メールやメモなどに貼り付けて送ります。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="copy">データをコピー</button><button type="button" class="btn" data-act="import-paste">貼り付けて受け取る</button></div></div>
-  <div class="card pad set-card"><div class="set-t">② 直接送受信</div><p class="hint" style="margin:0 0 12px">2台を同時に開き、コードをコピー＆貼り付けで2回やりとりするだけで送れます。<br>送る側：「送る側」→コードをコピーして相手へ。受け取る側：「受け取る側」→貼り付け→返信コードを送り返す。送る側：貼り付け→「接続して送る」。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="p2p">送る側</button><button type="button" class="btn" data-act="p2p-recv">受け取る側</button></div></div></div>`;
-}
-const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
-const encCode=d=>btoa(unescape(encodeURIComponent(JSON.stringify({t:d.type,s:d.sdp}))));
-const decCode=c=>{const o=JSON.parse(decodeURIComponent(escape(atob(String(c).replace(/\s+/g,'')))));return {type:o.t,sdp:o.s}};
-const waitIce=pc=>new Promise(res=>{
-  if(pc.iceGatheringState==='complete')return res();
-  const f=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',f);res()}};
-  pc.addEventListener('icegatheringstatechange',f);setTimeout(res,6000);
-});
-async function openP2PSend(ids,light){
-  if(!window.RTCPeerConnection){toast('この端末・ブラウザでは直接送受信を使えません');return}
-  let json;try{json=buildExport(ids,light).json}catch{toast('データを作れませんでした');return}
-  const box=document.createElement('div');box.className='modal-box wide';
-  box.innerHTML=`<button type="button" class="modal-x icon-btn" aria-label="閉じる">${ic('x')}</button><h3>直接送る（送る側）</h3>
-  <p class="hint" style="margin:0 0 8px"><b>手順（3ステップ）</b><br>1. ①の「コードをコピー」を押し、LINE・メールなどで相手の端末に送る。<br>2. 相手から届いた「返信コード」を②に「貼り付け」。<br>3. 「接続して送る」を押す。<br>※ 先に相手が「受け取る側」を開いておいてください。</p>
-  <div class="lbl">① 送るコード</div><textarea id="p2pOut" class="m-input" rows="4" readonly placeholder="コードを作っています…"></textarea>
-  <div class="row" style="margin:6px 0 10px"><button type="button" class="btn" id="p2pCopy">コードをコピー</button></div>
-  <div class="lbl">② 返信コード</div><textarea id="p2pIn" class="m-input" rows="3" placeholder="受け取る側の返信コードを貼り付け"></textarea><div class="row" style="margin-top:6px"><button type="button" class="btn" id="p2pPaste">貼り付け</button></div>
-  <div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="p2pGo">接続して送る</button></div><div id="p2pSt" class="hint" style="margin:10px 0 0"></div>`;
-  let pc=null;
-  openModal(box,()=>{try{pc&&pc.close()}catch{}});
-  const st=t=>{const e=$('#p2pSt',box);if(e)e.textContent=t};
-  pc=new RTCPeerConnection(RTC_CFG);
-  const dc=pc.createDataChannel('yu');
-  dc.onopen=async()=>{
-    st('接続しました。送信中…');
-    try{
-      const bytes=new TextEncoder().encode(json),N=16000,n=Math.ceil(bytes.length/N);
-      dc.send(JSON.stringify({m:'meta',n,size:bytes.length}));
-      for(let i=0;i<n;i++){
-        while(dc.bufferedAmount>1000000)await new Promise(r=>setTimeout(r,40));
-        dc.send(bytes.slice(i*N,(i+1)*N));
-        if(i%20===0)st('送信中… '+Math.round((i+1)/n*100)+'%');
-      }
-      dc.send(JSON.stringify({m:'end'}));
-      st('送信しました（'+Math.round(bytes.length/1024)+'KB）。受け取る側にインポートの確認が表示されます。');
-    }catch{st('送信に失敗しました')}
-  };
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')st('接続できませんでした。2台を同じWi-Fiにつなぐと成功しやすくなります。')};
-  try{const off=await pc.createOffer();await pc.setLocalDescription(off);await waitIce(pc);$('#p2pOut',box).value=encCode(pc.localDescription)}
-  catch{st('コードを作れませんでした');return}
-  $('#p2pCopy',box).onclick=async()=>{toast(await copyText($('#p2pOut',box).value)?'コピーしました':'コピーできませんでした')};
-  $('#p2pGo',box).onclick=async()=>{try{await pc.setRemoteDescription(decCode($('#p2pIn',box).value));st('接続中…')}catch{st('返信コードが正しくありません')}};
-}
-function openP2PReceive(){
-  if(!window.RTCPeerConnection){toast('この端末・ブラウザでは直接送受信を使えません');return}
-  const box=document.createElement('div');box.className='modal-box wide';
-  box.innerHTML=`<button type="button" class="modal-x icon-btn" aria-label="閉じる">${ic('x')}</button><h3>直接受け取る（受け取る側）</h3>
-  <p class="hint" style="margin:0 0 8px"><b>手順（3ステップ）</b><br>1. 送る側から届いたコードを①に「貼り付け」て、「返信コードを作る」を押す。<br>2. 出てきた返信コードを「コードをコピー」して、送る側に送り返す。<br>3. あとは送る側が「接続して送る」を押すだけ。データが自動で届きます。</p>
-  <div class="lbl">① 送るコード</div><textarea id="p2pIn" class="m-input" rows="3" placeholder="送る側のコードを貼り付け"></textarea><div class="row" style="margin-top:6px"><button type="button" class="btn" id="p2pPaste">貼り付け</button></div>
-  <div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="p2pMk">返信コードを作る</button></div>
-  <div class="lbl" style="margin-top:12px">② 返信コード</div><textarea id="p2pOut" class="m-input" rows="4" readonly></textarea>
-  <div class="row" style="margin-top:6px"><button type="button" class="btn" id="p2pCopy">コードをコピー</button></div><div id="p2pSt" class="hint" style="margin:10px 0 0"></div>`;
-  let pc=null,chunks=[];
-  const close=openModal(box,()=>{try{pc&&pc.close()}catch{}});
-  const st=t=>{const e=$('#p2pSt',box);if(e)e.textContent=t};
-  $('#p2pMk',box).onclick=async()=>{
-    try{
-      pc=new RTCPeerConnection(RTC_CFG);
-      pc.ondatachannel=ev=>{
-        const ch=ev.channel;ch.binaryType='arraybuffer';
-        ch.onopen=()=>st('接続しました。受信中…');
-        ch.onmessage=m=>{
-          if(typeof m.data==='string'){
-            const o=JSON.parse(m.data);
-            if(o.m==='meta')chunks=[];
-            else if(o.m==='end'){
-              const total=chunks.reduce((a,c)=>a+c.length,0),all=new Uint8Array(total);let off=0;
-              chunks.forEach(c=>{all.set(c,off);off+=c.length});
-              const text=new TextDecoder().decode(all);
-              close();runImport(text);
-            }
-          }else{chunks.push(new Uint8Array(m.data));if(chunks.length%20===0)st('受信中… '+chunks.length+'ブロック')}
-        };
-      };
-      pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')st('接続できませんでした。2台を同じWi-Fiにつなぐと成功しやすくなります。')};
-      await pc.setRemoteDescription(decCode($('#p2pIn',box).value));
-      const ans=await pc.createAnswer();await pc.setLocalDescription(ans);await waitIce(pc);
-      $('#p2pOut',box).value=encCode(pc.localDescription);
-      st('返信コードをコピーして、送る側に送り返してください。');
-    }catch{st('送るコードが正しくありません')}
-  };
-  $('#p2pCopy',box).onclick=async()=>{toast(await copyText($('#p2pOut',box).value)?'コピーしました':'コピーできませんでした')};
+  <div class="card pad set-card"><div class="set-t">① コピーして送る</div><p class="hint" style="margin:0 0 12px">データを文字としてコピーし、メールやメモなどに貼り付けて送ります。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="copy">データをコピー</button><button type="button" class="btn" data-act="import-paste">貼り付けて受け取る</button></div></div></div>`;
 }
 const normTags=t=>Array.isArray(t)?t.filter(x=>typeof x==='string'&&x).map(String):[];
 const normSecs=(secs,needSrc)=>(Array.isArray(secs)?secs:[]).map(s=>({
@@ -2547,8 +2462,8 @@ function fabContext(){
   return {kind:'other'};
 }
 let fabOpen=false;
-function toggleFab(){if(fabOpen){fabOpen=false;$('#fabMenu').hidden=true;return}fabOpen=true;buildFab()}
-function buildFab(){
+function toggleFab(){if(fabOpen){fabOpen=false;$('#fabMenu').hidden=true;return}fabOpen=true;buildFab(true)}
+function buildFab(anim){
   const m=$('#fabMenu');
   const c=fabContext();
   const btn=(k,icon,t)=>`<button type="button" class="icon-btn fab-it" data-fab="${k}" title="${t}" aria-label="${t}">${icon}</button>`;
@@ -2558,7 +2473,7 @@ function buildFab(){
     const a=getArticle(c.id);
     if(a)h+=`<a class="icon-btn fab-it" href="#/edit/${a.id}" title="編集" aria-label="編集">${ic('pencil',22)}</a>`+btn('del',ic('trash',22),'削除')+`<a class="icon-btn fab-it" href="#/versions/${a.id}" title="編集履歴" aria-label="編集履歴">${ic('clock',22)}</a>`+star(a.id);
   }else if(c.kind==='guide')h+=star('guide');
-  m.innerHTML=h;m.hidden=false;
+  m.innerHTML=h;m.classList.toggle('anim',!!anim);m.hidden=false;
 }
 /* ---- 簡易の目次パネル（編集中はドラッグで順序を変えられる） ---- */
 function tocItems(){
@@ -2878,7 +2793,6 @@ view.addEventListener('click',e=>{
     case 'bar-menu-toggle':addMenuOpen=!addMenuOpen;rerenderSettings();break;
     case 'shortcuts':openShortcuts();break;
     case 'backup-days':settings.backupDays=+el.dataset.v;LS.set('mywiki.settings',settings);rerenderSettings();toast('設定を保存しました');break;
-    case 'p2p-recv':openP2PReceive();break;
     case 'set-reset':settings.setOrder=null;LS.set('mywiki.settings',settings);rerenderSettings();toast('設定の並び順を初期に戻しました');break;
     case 'bar-scale-reset':delete settings.barScale;LS.set('mywiki.settings',settings);document.documentElement.style.setProperty('--bsc','1');measureBar();rerenderSettings();break;
     case 'import-paste':openPasteImport();break;
@@ -3458,33 +3372,26 @@ window.addEventListener('scroll',()=>{
 })();
 </script>
 <style>
-/* 全体のアニメーション */
-@keyframes yuIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-#view>*{animation:yuIn .25s ease}
-.toc,.float-panel,.modal-box,.mock-menu,.sort-row{animation:yuIn .22s ease}
-.btn,.icon-btn,.tb,.theme-opt,.mini-btn,.hs-item,.h-word,.tab-row,.tab-card,.sw,.swatch{transition:background .2s,transform .15s,opacity .2s,border-color .2s,box-shadow .2s}
-.btn:active,.icon-btn:active,.theme-opt:active{transform:scale(.94)}
-/* ホームの検索バー：入力しても幅が変わらない */
-#homeSearch{width:min(1000px,100%)}
 /* ブックマーク：行の右端までタップで飛べる */
 .bm-list .h-word{flex:1 1 auto;max-width:none}
 /* 並び替えボタンは最初から表示（切替ボタンは消す） */
 [data-act="sort-toggle"],[data-act="art-sort-toggle"]{display:none}
 .set-head .sort-row{margin:0}
 /* 目次：≡ で開閉（押しても消えない） */
-.toc-open{display:inline-block!important;font-size:calc(18px*var(--fz));line-height:1}
+.toc-open{border:0!important;background:none!important;display:inline-block!important;font-size:calc(18px*var(--fz));line-height:1}
 .toc-close{display:none}
 /* タブ画面 */
 .tab-row,.tab-card{touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.tp{width:64px;height:44px;flex:none;border:1px solid var(--border);border-radius:8px;background:var(--input);font-size:10px;line-height:1.2;color:var(--sub);padding:4px;overflow:hidden}
+/* 画像プレビュー */
+.tp{width:80px;height:56px;flex:none;border:1px solid var(--border);border-radius:8px;background:var(--bg);position:relative;overflow:hidden;cursor:pointer}
+.tp-fr{position:absolute;left:0;top:0;width:400%;height:400%;border:0;transform:scale(.25);transform-origin:0 0;pointer-events:none}
 .tab-grid{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .tab-card{border:2px solid var(--border);border-radius:18px;background:var(--card);overflow:hidden}
 .tab-card.on{border-color:var(--primary)}
 .tab-card .tc-h{display:flex;align-items:center;gap:2px;padding:4px 4px 0 10px}
 .tab-card .tab-name{padding:8px 4px;font-size:calc(14px*var(--fz))}
-.tab-card .tp{width:auto;height:110px;margin:4px 10px 10px;font-size:13px}
+.tab-card .tp{width:auto;height:140px;margin:4px 10px 10px}
 .pin-btn{color:var(--text)}
-.yu-tip{position:fixed;z-index:500;max-width:250px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);padding:8px 10px;font-size:12px;pointer-events:none;animation:yuIn .15s ease}
 </style>
 <script>
 (function(){
@@ -3495,6 +3402,7 @@ ICONS.grid4='<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" w
 FONT_SCALE.xxl=1.5;
 
 /* ---- タブ画面 ---- */
+const tpf=t=>'<iframe class="tp-fr" tabindex="-1" src="'+esc(location.href.split('#')[0].split('?')[0]+'?pane=1'+t.h)+'"></iframe>';
 const pinBtn=t=>`<button type="button" class="icon-btn pin-btn" data-yu="pin" data-id="${t.id}" title="ピン留め">${ic('pin',20,!!t.pin)}</button>`;
 renderTabs=function(){
   setTitle('タブ -YUpedia');
@@ -3502,8 +3410,8 @@ renderTabs=function(){
   const one=t=>{const n=pageName(t.h),x=`<button type="button" class="icon-btn danger" data-act="tab-del" data-id="${t.id}" title="このタブを削除">${ic('x',20)}</button>`;
     const nm=`<button type="button" class="tab-name" data-act="tab-open" data-id="${t.id}" title="${esc(n)}">${esc(n)}</button>`;
     return grid
-      ?`<li class="tab-card${t.id===activeTab?' on':''}" data-tid="${t.id}"><div class="tc-h">${nm}${pinBtn(t)}${x}</div><div class="tp">${esc(n)}</div></li>`
-      :`<li class="tab-row${t.id===activeTab?' on':''}" data-tid="${t.id}">${nm}<div class="tp">${esc(n)}</div>${pinBtn(t)}${x}</li>`};
+      ?`<li class="tab-card${t.id===activeTab?' on':''}" data-tid="${t.id}"><div class="tc-h">${nm}${pinBtn(t)}${x}</div><div class="tp" data-act="tab-open" data-id="${t.id}">${tpf(t)}</div></li>`
+      :`<li class="tab-row${t.id===activeTab?' on':''}" data-tid="${t.id}">${nm}<div class="tp" data-act="tab-open" data-id="${t.id}">${tpf(t)}</div>${pinBtn(t)}${x}</li>`};
   $('#view').innerHTML=`<div class="page"><div class="page-head"><h1 class="h1">タブ</h1><div class="head-btns"><button type="button" class="icon-btn" data-yu="view" title="表示方法を切り替え">${grid?'<b style="font-size:22px">≡</b>':ic('grid4',22)}</button><button type="button" class="icon-btn danger" data-act="tab-del-all" title="すべて削除" ${tabs.length?'':'disabled'}>${ic('trash',22)}</button><button type="button" class="icon-btn" data-act="tab-add" title="新しく追加">${ic('plus',22)}</button><button type="button" class="icon-btn" data-act="split-open" title="分割表示">${ic('split',22)}</button></div></div>${
     tabs.length?`<ul class="${grid?'tab-grid':'tab-list'}">${tabs.map(one).join('')}</ul>`:'<div class="empty" style="padding:30px 0">タブはありません</div>'}<div class="add-row"><button type="button" class="add-sec" data-act="tab-add">${ic('plus',20)} 新しく追加</button><button type="button" class="add-sec" data-act="split-open">分割表示</button></div></div>`;
 };
@@ -3570,31 +3478,20 @@ renderSettings=function(){
 const _sa=showArticle;
 showArticle=function(a,o){_sa(a,o);document.querySelectorAll('.toc-open').forEach(b=>{b.textContent='≡';b.title='目次の開閉'})};
 
-/* ---- ページ内リンクのプレビュー（[[ ]] のリンクにカーソルを乗せる） ---- */
-const tip=document.createElement('div');tip.className='yu-tip';tip.hidden=true;document.body.appendChild(tip);
-document.addEventListener('mouseover',e=>{
-  const a=e.target.closest&&e.target.closest('#view a[href^="#/article/"]');
-  if(!a||(ed&&!ed.preview))return;
-  const ar=getArticle(a.getAttribute('href').split('/')[2]);if(!ar)return;
-  const t=textOf(ar.sections.map(s=>s.html).join(' ')).slice(0,90);
-  tip.textContent=t?t+(t.length>=90?'…':''):'（本文なし）';
-  const r=a.getBoundingClientRect();
-  tip.style.left=Math.max(8,Math.min(r.left,innerWidth-260))+'px';tip.style.top=(r.bottom+6)+'px';tip.hidden=false;
-});
-document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('a'))tip.hidden=true});
-
 /* ---- 使い方ページに追記 ---- */
 GUIDE.sections.splice(5,0,{heading:'タブの新機能',media:[],html:[
   '・タブのページ右上の□4つのボタンで、カード表示（2列）に切り替わります。≡ボタンで元の一覧表示に戻ります。',
   '・ピン（📌）を押すと、そのタブは×や左右のドラッグで消せなくなります。もう一度押すと解除します。',
-  '・タブを左右にドラッグすると削除できます（ピン留め中を除く）。',
-  '・ページ内リンク（[[ ]]）にカーソルを乗せると、リンク先の冒頭が小さく表示されます。'].join('\n')});
+  '・タブを左右にドラッグすると削除できます（ピン留め中を除く）。'].join('\n')});
 })();
 </script>
 
 <style>
 .more-wrap{position:relative;flex:none}
-.more-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:310;display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:160px;animation:yuIn .18s ease}
+@keyframes fabIn{from{opacity:0;transform:translateY(14px) scale(.7)}to{opacity:1;transform:none}}
+.fab-menu.anim .fab-it{animation:fabIn .24s cubic-bezier(.2,.8,.3,1) both}
+.fab-menu.anim .fab-it:nth-child(2){animation-delay:.04s}.fab-menu.anim .fab-it:nth-child(3){animation-delay:.08s}.fab-menu.anim .fab-it:nth-child(4){animation-delay:.12s}.fab-menu.anim .fab-it:nth-child(5){animation-delay:.16s}.fab-menu.anim .fab-it:nth-child(6){animation-delay:.2s}
+.more-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:310;display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:160px}
 body.bar-bottom .more-pop{top:auto;bottom:calc(100% + 8px)}
 #header.bar-v .more-pop{top:0;right:auto;left:calc(100% + 8px)}
 body.bar-right #header.bar-v .more-pop{left:auto;right:calc(100% + 8px)}
@@ -3655,11 +3552,6 @@ window.pickFont=function(){
   };
   i.click();
 };
-document.addEventListener('click',async e=>{
-  if(!e.target.closest('#p2pPaste'))return;
-  try{const t=await navigator.clipboard.readText();const a=$('#p2pIn');if(a){a.value=t;toast('貼り付けました')}}
-  catch{toast('貼り付けできませんでした。入力欄を長押しして貼り付けてください')}
-});
 /* 使い方：取捨選択と重要な要素の追加 */
 GUIDE.sections=GUIDE.sections.filter(s=>!['ショートカット・通知','ゴミ箱について'].includes(s.heading));
 GUIDE.sections.splice(2,0,{heading:'特に重要な使い方',media:[],html:[
