@@ -425,7 +425,7 @@ body.pane #header,body.pane #barToggle{display:none!important}
 .s-clear{width:30px;height:30px;border:0;background:transparent;border-radius:50%;cursor:pointer;color:var(--sub);display:grid;place-items:center;flex:none;padding:0}
 .s-clear:hover{background:var(--hover);color:var(--text)}
 .s-input:placeholder-shown+.s-clear{display:none}
-.fab-wrap{position:fixed;left:calc(18px + var(--ol));bottom:calc(18px + var(--ob));z-index:120;display:flex;flex-direction:column-reverse;gap:8px;align-items:center}
+.fab-wrap{position:fixed;left:calc(18px + var(--ol));bottom:calc(18px + var(--ob));z-index:120;display:flex;flex-direction:column;gap:8px;align-items:center}
 .fab-btn,.fab-it{width:46px;height:46px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);color:var(--text)}
 .fab-menu{display:flex;flex-direction:column-reverse;gap:8px}
 .fab-it.star.on{color:#f59e0b}
@@ -547,7 +547,7 @@ const ASSETS={logo:'https://pbs.twimg.com/media/HTqfVk6aIAAx-y_?format=png&name=
 
 const FALLBACK_ICON='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1e7bc9"/><text x="32" y="43" font-size="30" font-weight="700" text-anchor="middle" fill="#fff" font-family="sans-serif">YU</text></svg>');
 /* ブラウザに保存した画像（背景 bg／ロゴ logo／アイコン icon） */
-let assets={bg:null,logo:null,icon:null};
+let assets={bg:null,logo:null,icon:null,font:null};
 
 /* ================= ユーティリティ ================= */
 const $=(s,r=document)=>r.querySelector(s);
@@ -743,7 +743,8 @@ const applyFont=()=>document.documentElement.style.setProperty('--fz',FONT_SCALE
 /* フォント：ゴシック / 明朝体 */
 const FONT_STACKS={
   gothic:'"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN","Hiragino Sans","Meiryo",sans-serif',
-  mincho:'"Yu Mincho","Hiragino Mincho ProN","MS PMincho",serif'
+  mincho:'"Yu Mincho","Hiragino Mincho ProN","MS PMincho",serif',
+  custom:'"YUCustom","Yu Gothic UI",sans-serif'
 };
 const applyFontFamily=()=>document.documentElement.style.setProperty('--ff',FONT_STACKS[settings.fontFamily]||FONT_STACKS.gothic);
 
@@ -1021,7 +1022,7 @@ function route(){
   if(page!=='tabs'&&page!=='split'&&!PANE)trackTab(h);
   isArticlePage=(page==='article'||page==='guide'||page==='version'||page==='diff');
   const tb=$('#toTopBtn');if(tb)tb.hidden=true;
-  const fw=$('#fabWrap');if(fw){fw.hidden=!isArticlePage;$('#fabMenu').hidden=true}
+  const fw=$('#fabWrap');if(fw){fw.hidden=!isArticlePage;if(fabOpen&&isArticlePage)buildFab();else $('#fabMenu').hidden=true}
   const tlp=$('#prevTelop');if(tlp)tlp.hidden=true;
   const pages={home:renderHome,search:()=>renderSearch(arg),article:()=>renderArticle(arg),edit:()=>renderEdit(arg),'new':()=>renderNew(arg),tabs:renderTabs,split:renderSplit,trash:renderTrash,share:renderShare,articles:renderArticles,diff:renderDiff,history:renderHistory,bookmarks:renderBookmarks,settings:renderSettings,guide:renderGuide,versions:()=>renderVersions(arg),version:()=>renderVersion(arg)};
   (pages[page]||renderHome)();
@@ -1361,7 +1362,7 @@ const GUIDE={id:'guide',title:'YUpediaの使い方',tags:[],sections:[
   '上の検索バーにキーワードを入れてEnterキー（または虫眼鏡）を押すと、見出し・目次・本文から記事を探せます。',
   '入力中は候補の記事が最大8件表示され、一致した文字は太字になります。↑↓キーで選んでEnterで開けます（何も入力せずにEnterを押しても何も起こりません）。検索結果は、見出しが一致する記事が先に、続いて目次名・本文が一致する記事の順に並びます。入力欄が空のときは、最近の検索履歴が表示されます。候補の右の×は、検索バーの候補から消すだけで、履歴ページには残ります。',
   '検索バーに文字を入れると右端に×が出て、押すと入力を全部消せます。',
-  '記事を見ているときは、画面左下の「︙」を押すと、検索・目次・編集・削除・編集履歴・ブックマークのボタンが開きます。',
+  '記事を見ているときは、画面左下の「︙」を押すと、検索・目次・編集・削除・編集履歴・ブックマークのボタンが上に開きます。もう一度「︙」を押すまで開いたままで、ページを移動しても開いた状態が続きます。',
   '検索結果が見つからないときは「ページを作成」から、その言葉の記事を作れます。',
   'ホーム画面の「記事数」を押すと「すべての記事」のページが開きます。見出しの右の鉛筆（編集）・ごみ箱（削除）・時計（編集履歴）・星（ブックマーク）が使え、右上の「並べ替え」で順番を変えられます。',
   '記事ページの「目次」は、右の「閉じる」を押すと閉じられ、本文が中央に寄ります。「目次を開く」で元に戻ります。一度閉じると、次に開くまですべての記事で閉じたままになります。',
@@ -1393,7 +1394,7 @@ const GUIDE={id:'guide',title:'YUpediaの使い方',tags:[],sections:[
   '・タブの名前：ブラウザのタブに表示される名前（例：設定 -YUpedia）の「YUpedia」の部分を変えられます。',
   '・ページバーの表示方法：「常に表示」「最上部」「デフォルト」「矢印」から1つ選びます。常に表示は、いつでも表示します。最上部は、ページの一番上にいるときだけ表示します。デフォルトは、上にスクロールするとフェードインし、下にスクロールするとフェードアウトします。矢印は、画面の端の▽を押すと現れ（△に変化）、△を押すと隠れます。矢印はドラッグで位置を動かせます。矢印を押して開いたバーは、矢印を押すまで閉じません。Ctrl+Mで開いたバーは、バー以外を押すと閉じます。画面の端をクリックする・端から内側へなぞっても開き、その場合はバーのボタンやバー以外を押すと閉じます（検索バーの×では閉じません）。バーの大きさは、同じ項目の「ページバーの大きさ」で変えられます。',
   '・ページバーの表示位置：上・下・右・左から選べます。',
-  '・ページバーの並び順：ページバーの絵の上で、ボタンをドラッグして並べ替えられます。ボタンを押すと右上に×が出て、押すと消せます。下の「追加できるボタン」を押すか、ドラッグして好きな位置に落とすと追加できます。「空白」（ボタンの間隔）や、全画面表示・ゴミ箱・すべての記事のボタンもあります。バーにないボタンは、「追加できるボタン」の︙を押すと表示され、押すかドラッグして追加できます。バーのボタンをその欄にドラッグしても消せます（設定ボタンは最低1つ必要です）。検索バーは、どのページでも中央の同じ位置に表示されます。',
+  '・ページバーの並び順：ページバーの絵の上で、ボタンをドラッグして並べ替えられます。ボタンを押すと右上に×が出て、押すと消せます。下の「追加できるボタン」を押すか、ドラッグして好きな位置に落とすと追加できます。「空白」（ボタンの間隔）や、全画面表示・ゴミ箱・すべての記事のボタンもあります。「追加できるボタン」には全てのボタンが常に表示され、押すかドラッグして追加できます。バーに「その他（︙）」を入れると、バーにないボタンをそこから開けます。バーのボタンをその欄にドラッグしても消せます（設定ボタンは最低1つ必要です）。検索バーは、どのページでも中央の同じ位置に表示されます。',
   '・ロゴ・アイコン画像：ロゴやファビコンが表示されないときは、ここで画像を選ぶとブラウザに保存されます。'].join('\n')},
  {heading:'データのエクスポート・インポート・削除',media:[],html:[
   '・エクスポート：「すべてエクスポート」は、記事・ブックマーク・履歴・設定・画像を1つのファイルに保存します。「記事をエクスポート」は、一覧から選んだ記事だけを保存します。ファイルは自動で圧縮され、「編集履歴を含めない」を選ぶとさらに小さくなります。ときどきバックアップしておくと安心です。',
@@ -1488,13 +1489,14 @@ function renderSettings(){
     <div class="theme-opts">
       <button class="theme-opt ${ff==='gothic'?'on':''}" data-act="fontfamily" data-v="gothic">ゴシック</button>
       <button class="theme-opt ${ff==='mincho'?'on':''}" data-act="fontfamily" data-v="mincho">明朝体</button>
+      <button class="theme-opt ${ff==='custom'?'on':''}" data-act="font-import">インポート</button>
     </div>`),
   bg:card('bg',`<div class="set-t">背景の色</div>
     <div class="theme-opts">
-      <button class="theme-opt ${!bgOn&&th==='light'?'on':''}" data-act="theme" data-v="light"><span class="sw light"></span>白</button>
-      <button class="theme-opt ${!bgOn&&th==='dark'?'on':''}" data-act="theme" data-v="dark"><span class="sw dark"></span>黒</button>
-      <button class="theme-opt ${!bgOn&&th==='time'?'on':''}" data-act="theme" data-v="time"><span class="sw time"></span>時間に合わせる</button>
-      <button class="theme-opt ${!bgOn&&th==='custom'?'on':''}" data-act="bg-custom"><span class="sw" style="background:${cbg}"></span>カスタム</button>
+      <button class="theme-opt ${th==='light'?'on':''}" data-act="theme" data-v="light"><span class="sw light"></span>白</button>
+      <button class="theme-opt ${th==='dark'?'on':''}" data-act="theme" data-v="dark"><span class="sw dark"></span>黒</button>
+      <button class="theme-opt ${th==='time'?'on':''}" data-act="theme" data-v="time"><span class="sw time"></span>時間に合わせる</button>
+      <button class="theme-opt ${th==='custom'?'on':''}" data-act="bg-custom"><span class="sw" style="background:${cbg}"></span>カスタム</button>
       <button class="theme-opt ${bgOn?'on':''}" data-act="bg-import"><span class="sw img"></span>インポートする</button>
     </div>
     <p class="hint">「時間に合わせる」は18時〜翌6時が黒。「カスタム」はパレットかカラーコードで色を決められます。</p>`),
@@ -1527,7 +1529,7 @@ function renderSettings(){
     <div class="row"><input type="range" id="barScaleRange" min="70" max="180" step="5" value="${Math.round((+settings.barScale||1)*100)}" style="flex:1;min-width:120px"><span id="barScaleVal" style="min-width:48px;text-align:right">${Math.round((+settings.barScale||1)*100)}%</span><button type="button" class="btn" data-act="bar-scale-reset">標準</button></div>`),
   barorder:card('barorder',`<div class="set-t">ページバーの並び順</div>
     ${mockHTML()}
-    <p class="hint">ドラッグで並べ替え。ボタンを押すと出る×で消せます。︙でバーにないボタンを追加できます。</p>
+    <p class="hint">ドラッグで並べ替え。ボタンを押すと出る×で消せます。「その他（︙）」をバーに入れると、バーにないボタンをそこに表示できます。</p>
     <div class="btn-row" style="margin-top:10px"><button class="btn" data-act="bar-reset">初期の並びに戻す</button></div>`),
   guide:card('guide',`<div class="set-t">使い方</div>
     <div class="btn-row"><a class="btn" href="#/guide">使い方のページを開く</a><button type="button" class="btn" data-act="shortcuts">ショートカット一覧</button></div>`),
@@ -1719,7 +1721,7 @@ function renderShare(){
   $('#view').innerHTML=`<div class="page"><div class="page-head"><h1 class="h1">共有</h1></div>
   <p class="hint" style="margin:0 0 14px">記事を別の端末へ移す方法を選びます。</p>
   <div class="card pad set-card"><div class="set-t">① コピーして送る</div><p class="hint" style="margin:0 0 12px">データを文字としてコピーし、メールやメモなどに貼り付けて送ります。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="copy">データをコピー</button><button type="button" class="btn" data-act="import-paste">貼り付けて受け取る</button></div></div>
-  <div class="card pad set-card"><div class="set-t">② 直接送受信</div><p class="hint" style="margin:0 0 12px">2台を同時に開き、短いコードを交換するだけで、データを直接送れます。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="p2p">送る側</button><button type="button" class="btn" data-act="p2p-recv">受け取る側</button></div></div></div>`;
+  <div class="card pad set-card"><div class="set-t">② 直接送受信</div><p class="hint" style="margin:0 0 12px">2台を同時に開き、コードをコピー＆貼り付けで2回やりとりするだけで送れます。<br>送る側：「送る側」→コードをコピーして相手へ。受け取る側：「受け取る側」→貼り付け→返信コードを送り返す。送る側：貼り付け→「接続して送る」。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="p2p">送る側</button><button type="button" class="btn" data-act="p2p-recv">受け取る側</button></div></div></div>`;
 }
 const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
 const encCode=d=>btoa(unescape(encodeURIComponent(JSON.stringify({t:d.type,s:d.sdp}))));
@@ -1734,10 +1736,10 @@ async function openP2PSend(ids,light){
   let json;try{json=buildExport(ids,light).json}catch{toast('データを作れませんでした');return}
   const box=document.createElement('div');box.className='modal-box wide';
   box.innerHTML=`<button type="button" class="modal-x icon-btn" aria-label="閉じる">${ic('x')}</button><h3>直接送る（送る側）</h3>
-  <p class="hint" style="margin:0 0 8px">① 下の「送るコード」をコピーして、受け取る側の端末に送ります（LINE・メールなど）。② 受け取る側で作られた「返信コード」を貼り付けて、「接続して送る」を押します。</p>
+  <p class="hint" style="margin:0 0 8px"><b>手順（3ステップ）</b><br>1. ①の「コードをコピー」を押し、LINE・メールなどで相手の端末に送る。<br>2. 相手から届いた「返信コード」を②に「貼り付け」。<br>3. 「接続して送る」を押す。<br>※ 先に相手が「受け取る側」を開いておいてください。</p>
   <div class="lbl">① 送るコード</div><textarea id="p2pOut" class="m-input" rows="4" readonly placeholder="コードを作っています…"></textarea>
   <div class="row" style="margin:6px 0 10px"><button type="button" class="btn" id="p2pCopy">コードをコピー</button></div>
-  <div class="lbl">② 返信コード</div><textarea id="p2pIn" class="m-input" rows="3" placeholder="受け取る側の返信コードを貼り付け"></textarea>
+  <div class="lbl">② 返信コード</div><textarea id="p2pIn" class="m-input" rows="3" placeholder="受け取る側の返信コードを貼り付け"></textarea><div class="row" style="margin-top:6px"><button type="button" class="btn" id="p2pPaste">貼り付け</button></div>
   <div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="p2pGo">接続して送る</button></div><div id="p2pSt" class="hint" style="margin:10px 0 0"></div>`;
   let pc=null;
   openModal(box,()=>{try{pc&&pc.close()}catch{}});
@@ -1768,8 +1770,8 @@ function openP2PReceive(){
   if(!window.RTCPeerConnection){toast('この端末・ブラウザでは直接送受信を使えません');return}
   const box=document.createElement('div');box.className='modal-box wide';
   box.innerHTML=`<button type="button" class="modal-x icon-btn" aria-label="閉じる">${ic('x')}</button><h3>直接受け取る（受け取る側）</h3>
-  <p class="hint" style="margin:0 0 8px">① 送る側の「送るコード」を貼り付けて、「返信コードを作る」を押します。② できた「返信コード」をコピーして、送る側に送り返します。③ 送る側が「接続して送る」を押すと、データが自動で届きます。</p>
-  <div class="lbl">① 送るコード</div><textarea id="p2pIn" class="m-input" rows="3" placeholder="送る側のコードを貼り付け"></textarea>
+  <p class="hint" style="margin:0 0 8px"><b>手順（3ステップ）</b><br>1. 送る側から届いたコードを①に「貼り付け」て、「返信コードを作る」を押す。<br>2. 出てきた返信コードを「コードをコピー」して、送る側に送り返す。<br>3. あとは送る側が「接続して送る」を押すだけ。データが自動で届きます。</p>
+  <div class="lbl">① 送るコード</div><textarea id="p2pIn" class="m-input" rows="3" placeholder="送る側のコードを貼り付け"></textarea><div class="row" style="margin-top:6px"><button type="button" class="btn" id="p2pPaste">貼り付け</button></div>
   <div class="row" style="margin-top:8px"><button type="button" class="btn primary" id="p2pMk">返信コードを作る</button></div>
   <div class="lbl" style="margin-top:12px">② 返信コード</div><textarea id="p2pOut" class="m-input" rows="4" readonly></textarea>
   <div class="row" style="margin-top:6px"><button type="button" class="btn" id="p2pCopy">コードをコピー</button></div><div id="p2pSt" class="hint" style="margin:10px 0 0"></div>`;
@@ -1932,7 +1934,7 @@ function mediaHTML(m){
   return `<div class="media aud" draggable="true" data-mid="${m.mid}"><button type="button" class="m-del" data-act="m-del" title="削除">${ic('x',14)}</button><div class="fname">${esc(m.name)}</div><audio controls src="${esc(m.src)}" draggable="false"></audio>${cap}</div>`;
 }
 const mediaColHTML=s=>s.media.map(mediaHTML).join('')||'<div class="media-empty">画像・映像・音声</div>';
-const secHTML=(s,i)=>`<div class="card section" data-i="${i}"><div class="sec-top"><span class="sec-no">目次セクション ${i+1}</span><button class="sec-del" data-act="sec-del" title="このセクションを削除">${ic('trash',18)}</button></div><div class="sec-grid"><div class="sec-left"><label class="lbl">目次を入力</label><input class="sec-heading" type="text" autocomplete="off"><label class="lbl">テキストを入力</label><div class="rich" contenteditable="true" spellcheck="false"></div></div><div class="sec-right">${mediaColHTML(s)}</div></div></div>`;
+const secHTML=(s,i)=>`<div class="card section" data-i="${i}"><div class="sec-top"><span class="sec-no">目次セクション ${i+1}</span><span style="display:flex;gap:2px"><button class="sec-del" data-act="sec-copy" title="この目次をコピー（Ctrl+Vで下に複製）">${ic('copy',18)}</button><button class="sec-del" data-act="sec-del" title="このセクションを削除">${ic('trash',18)}</button></span></div><div class="sec-grid"><div class="sec-left"><label class="lbl">目次を入力</label><input class="sec-heading" type="text" autocomplete="off"><label class="lbl">テキストを入力</label><div class="rich" contenteditable="true" spellcheck="false"></div></div><div class="sec-right">${mediaColHTML(s)}</div></div></div>`;
 const addBtnHTML=pos=>`<button type="button" class="add-sec" data-act="add-sec" data-pos="${pos}">${ic('plus',20)} 目次を追加</button>`;
 function secsHTML(a){
   let h=addBtnHTML(0);
@@ -2544,9 +2546,10 @@ function fabContext(){
   if(seg[0]==='guide')return {kind:'guide',id:'guide'};
   return {kind:'other'};
 }
-function toggleFab(){
+let fabOpen=false;
+function toggleFab(){if(fabOpen){fabOpen=false;$('#fabMenu').hidden=true;return}fabOpen=true;buildFab()}
+function buildFab(){
   const m=$('#fabMenu');
-  if(!m.hidden){m.hidden=true;return}
   const c=fabContext();
   const btn=(k,icon,t)=>`<button type="button" class="icon-btn fab-it" data-fab="${k}" title="${t}" aria-label="${t}">${icon}</button>`;
   const star=id=>{const on=isBM(id);return `<button type="button" class="icon-btn fab-it star${on?' on':''}" data-act="bm-toggle" data-id="${id}" data-s="22" title="ブックマーク" aria-label="ブックマーク">${ic('star',22,on)}</button>`};
@@ -2801,7 +2804,7 @@ function saveSiteName(){
 }
 const BG_COLORS=['#ffffff','#f5f5f4','#fef3c7','#dcfce7','#dbeafe','#fce7f3','#ede9fe','#fed7aa','#1e293b','#0f172a','#1c1917','#14532d'];
 function applyCustomBg(c){
-  settings.theme='custom';settings.customBg=c;settings.bgImage=false;LS.set('mywiki.settings',settings);
+  settings.theme='custom';settings.customBg=c;LS.set('mywiki.settings',settings);
   applyTheme();applyBg();if((location.hash||'')==='#/settings')rerenderSettings();
 }
 function openBgModal(){
@@ -2864,8 +2867,10 @@ view.addEventListener('click',e=>{
     case 'h-open':openHistoryWord(el.dataset.w);break;
     case 'fontsize':settings.fontSize=el.dataset.v;LS.set('mywiki.settings',settings);applyFont();renderSettings();toast('設定を保存しました');break;
     case 'fontfamily':settings.fontFamily=el.dataset.v;LS.set('mywiki.settings',settings);applyFontFamily();renderSettings();toast('設定を保存しました');break;
-    case 'theme':settings.theme=el.dataset.v;settings.bgImage=false;LS.set('mywiki.settings',settings);applyTheme();applyBg();renderSettings();toast('設定を保存しました');break;
-    case 'bg-import':pickAsset('bg');break;
+    case 'theme':settings.theme=el.dataset.v;LS.set('mywiki.settings',settings);applyTheme();applyBg();renderSettings();toast('設定を保存しました');break;
+    case 'bg-import':if(settings.bgImage&&assets.bg){settings.bgImage=false;assets.bg=null;DB.delAsset('bg').catch(()=>{});LS.set('mywiki.settings',settings);applyBg();rerenderSettings();toast('背景の画像を解除しました')}else pickAsset('bg');break;
+    case 'font-import':pickFont();break;
+    case 'sec-copy':copySec(el);break;
     case 'asset-pick':pickAsset(el.dataset.k);break;
     case 'asset-reset':resetAsset(el.dataset.k);break;
     case 'share':navigate('#/share');break;
@@ -3023,6 +3028,7 @@ document.addEventListener('paste',e=>{
   if(!ed||ed.preview)return;
   if(e.target.closest&&e.target.closest('.float-panel,.modal-back'))return;
   const cd=e.clipboardData;if(!cd)return;
+  if(ed.secClip&&!(cd.files&&cd.files.length)&&!(e.target.closest&&e.target.closest('input,textarea,.rich,.cap-rich,[contenteditable="true"]'))){e.preventDefault();pasteSec();return}
   const inRich=e.target.closest&&e.target.closest('.rich,.cap-rich');
   let imgs=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
   if(!imgs.length&&cd.items)imgs=[...cd.items].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);
@@ -3115,9 +3121,9 @@ document.addEventListener('beforeinput',e=>{
 });
 
 /* ================= ページバー ================= */
-const BAR_DEFS={home:{n:'ホーム'},back:{n:'戻る'},fwd:{n:'進む'},search:{n:'検索'},tabs:{n:'タブ'},new:{n:'ページ作成'},bookmarks:{n:'ブックマーク'},history:{n:'履歴'},settings:{n:'設定'},guide:{n:'使い方'},fullscreen:{n:'全画面表示'},trash:{n:'ゴミ箱'},articles:{n:'すべての記事'},space:{n:'空白'}};
+const BAR_DEFS={home:{n:'ホーム'},back:{n:'戻る'},fwd:{n:'進む'},search:{n:'検索'},tabs:{n:'タブ'},new:{n:'ページ作成'},bookmarks:{n:'ブックマーク'},history:{n:'履歴'},settings:{n:'設定'},guide:{n:'使い方'},fullscreen:{n:'全画面表示'},trash:{n:'ゴミ箱'},articles:{n:'すべての記事'},space:{n:'空白'},more:{n:'その他（︙）'}};
 const BAR_DEFAULT=['home','back','fwd','search','tabs','new','bookmarks','history','settings'];
-const BAR_ICON={home:'home',back:'left',fwd:'right',search:'search',new:'plus',bookmarks:'star',history:'clock',settings:'gear',guide:'help',fullscreen:'full',trash:'trash',articles:'book'};
+const BAR_ICON={home:'home',back:'left',fwd:'right',search:'search',new:'plus',bookmarks:'star',history:'clock',settings:'gear',guide:'help',fullscreen:'full',trash:'trash',articles:'book',more:'dots'};
 const BAR_HREF={trash:'#/trash',articles:'#/articles',new:'#/new',bookmarks:'#/bookmarks',history:'#/history',settings:'#/settings',guide:'#/guide'};
 const isVertical=()=>{const p=currentPos();return p==='left'||p==='right'};
 function currentPos(){return ['top','bottom','left','right'].includes(settings.barPos)?settings.barPos:'top'}
@@ -3134,6 +3140,7 @@ function barItemHTML(id){
     case 'back':return btn('back','1つ前のページに戻る');
     case 'fwd':return btn('fwd','次のページに進む');
     case 'fullscreen':return btn('fullscreen','全画面表示の切り替え');
+    case 'more':return `<span class="bar-it more-wrap">${btn('more','バーにないボタンを表示')}</span>`;
     case 'space':return `<span class="bar-it bar-gap" aria-hidden="true"></span>`;
     case 'search':return `<div class="bar-it bar-search" id="barSearchSlot"></div>`;
     case 'tabs':return `<a class="tab-link bar-it" href="#/tabs" title="タブ" aria-label="タブ"><span class="tab-btn tab-count">0</span><span class="bl">タブ</span></a>`;
@@ -3253,14 +3260,14 @@ function mockItem(id,i,arr){
 }
 function addMenuHTML(){
   const cur=getBarItems();
-  return Object.keys(BAR_DEFS).filter(k=>k==='space'||!cur.includes(k)).map(k=>{
+  return Object.keys(BAR_DEFS).map(k=>{
     const icon=k==='space'?'<span class="mi-space">空白</span>':k==='tabs'?'<span class="tab-btn" style="width:22px;height:22px;border-width:2px;font-size:12px">'+tabs.length+'</span>':ic(k==='home'?'home':BAR_ICON[k],18);
     return `<button type="button" data-act="bar-add" data-id="${k}" title="${k==='space'?'ボタンの間隔を空けます':BAR_DEFS[k].n+'を追加'}">${icon}${k==='space'?'':BAR_DEFS[k].n}</button>`;
   }).join('');
 }
 let addMenuOpen=false;
 function mockHTML(){
-  return `<div class="mock-wrap"><div class="mock-bar ${isVertical()?'v':'h'}" id="mockBar">${getBarItems().map(mockItem).join('')}</div></div><div id="mockMenuWrap" class="mock-menu-wrap"><div class="row"><span class="lbl" style="margin:0">追加できるボタン</span><button type="button" class="icon-btn" data-act="bar-menu-toggle" title="ページバーにないボタンを表示" aria-label="ページバーにないボタンを表示">${ic('dots',20)}</button></div>${addMenuOpen?`<div id="mockMenu" class="mock-menu" style="margin-top:8px">${addMenuHTML()}</div>`:''}</div>`;
+  return `<div class="mock-wrap"><div class="mock-bar ${isVertical()?'v':'h'}" id="mockBar">${getBarItems().map(mockItem).join('')}</div></div><div id="mockMenuWrap" class="mock-menu-wrap"><div class="row"><span class="lbl" style="margin:0">追加できるボタン</span></div><div id="mockMenu" class="mock-menu" style="margin-top:8px">${addMenuHTML()}</div></div>`;
 }
 function initMock(){
   const bar=$('#mockBar');if(!bar)return;
@@ -3406,6 +3413,7 @@ window.addEventListener('scroll',()=>{
       case 'back':if(curDepth>0)history.back();break;
       case 'fwd':if(curDepth<maxDepth)history.forward();break;
       case 'fullscreen':toggleFullscreen();break;
+      case 'more':toggleMore(bb);break;
     }
   });
   $('#toTopBtn').innerHTML=ic('up');
@@ -3415,14 +3423,12 @@ window.addEventListener('scroll',()=>{
     const b=e.target.closest('[data-fab],[data-act],a.fab-it');if(!b||b.id==='fabBtn')return;
     const c=fabContext();
     if(b.dataset.act==='bm-toggle'){toggleBM(b.dataset.id);return}
-    $('#fabMenu').hidden=true;
     switch(b.dataset.fab){
       case 'find':openViewFind();break;
       case 'toc':openTocPanel();break;
       case 'del':if(c.id)deleteArticle(c.id);break;
     }
   });
-  document.addEventListener('click',e=>{if(!e.target.closest('#fabWrap'))$('#fabMenu').hidden=true});
   $('#prevTelop .btn').addEventListener('click',endPreview);
   $('#toTopBtn').addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
   $('#barToggle').innerHTML=ic('tri',22);
@@ -3446,9 +3452,223 @@ window.addEventListener('scroll',()=>{
     ((await DB.allAssets())||[]).forEach(r=>{if(r&&r.key in assets)assets[r.key]=r.src});
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
   }catch{toast('記事の保存領域を開けませんでした（このセッションのみ有効）')}
-  applyBg();renderLogos();applyFavicon();
+  applyBg();renderLogos();applyFavicon();loadFont();
   route();
   setTimeout(checkBackup,1500);
+})();
+</script>
+<style>
+/* 全体のアニメーション */
+@keyframes yuIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#view>*{animation:yuIn .25s ease}
+.toc,.float-panel,.modal-box,.mock-menu,.sort-row{animation:yuIn .22s ease}
+.btn,.icon-btn,.tb,.theme-opt,.mini-btn,.hs-item,.h-word,.tab-row,.tab-card,.sw,.swatch{transition:background .2s,transform .15s,opacity .2s,border-color .2s,box-shadow .2s}
+.btn:active,.icon-btn:active,.theme-opt:active{transform:scale(.94)}
+/* ホームの検索バー：入力しても幅が変わらない */
+#homeSearch{width:min(1000px,100%)}
+/* ブックマーク：行の右端までタップで飛べる */
+.bm-list .h-word{flex:1 1 auto;max-width:none}
+/* 並び替えボタンは最初から表示（切替ボタンは消す） */
+[data-act="sort-toggle"],[data-act="art-sort-toggle"]{display:none}
+.set-head .sort-row{margin:0}
+/* 目次：≡ で開閉（押しても消えない） */
+.toc-open{display:inline-block!important;font-size:calc(18px*var(--fz));line-height:1}
+.toc-close{display:none}
+/* タブ画面 */
+.tab-row,.tab-card{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tp{width:64px;height:44px;flex:none;border:1px solid var(--border);border-radius:8px;background:var(--input);font-size:10px;line-height:1.2;color:var(--sub);padding:4px;overflow:hidden}
+.tab-grid{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tab-card{border:2px solid var(--border);border-radius:18px;background:var(--card);overflow:hidden}
+.tab-card.on{border-color:var(--primary)}
+.tab-card .tc-h{display:flex;align-items:center;gap:2px;padding:4px 4px 0 10px}
+.tab-card .tab-name{padding:8px 4px;font-size:calc(14px*var(--fz))}
+.tab-card .tp{width:auto;height:110px;margin:4px 10px 10px;font-size:13px}
+.pin-btn{color:var(--text)}
+.yu-tip{position:fixed;z-index:500;max-width:250px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);padding:8px 10px;font-size:12px;pointer-events:none;animation:yuIn .15s ease}
+</style>
+<script>
+(function(){
+/* アイコン追加 */
+ICONS.pin='<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>';
+ICONS.split='<rect x="4" y="3" width="6" height="18" rx="1"/><rect x="14" y="3" width="6" height="18" rx="1"/>';
+ICONS.grid4='<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>';
+FONT_SCALE.xxl=1.5;
+
+/* ---- タブ画面 ---- */
+const pinBtn=t=>`<button type="button" class="icon-btn pin-btn" data-yu="pin" data-id="${t.id}" title="ピン留め">${ic('pin',20,!!t.pin)}</button>`;
+renderTabs=function(){
+  setTitle('タブ -YUpedia');
+  const grid=settings.tabView==='grid';
+  const one=t=>{const n=pageName(t.h),x=`<button type="button" class="icon-btn danger" data-act="tab-del" data-id="${t.id}" title="このタブを削除">${ic('x',20)}</button>`;
+    const nm=`<button type="button" class="tab-name" data-act="tab-open" data-id="${t.id}" title="${esc(n)}">${esc(n)}</button>`;
+    return grid
+      ?`<li class="tab-card${t.id===activeTab?' on':''}" data-tid="${t.id}"><div class="tc-h">${nm}${pinBtn(t)}${x}</div><div class="tp">${esc(n)}</div></li>`
+      :`<li class="tab-row${t.id===activeTab?' on':''}" data-tid="${t.id}">${nm}<div class="tp">${esc(n)}</div>${pinBtn(t)}${x}</li>`};
+  $('#view').innerHTML=`<div class="page"><div class="page-head"><h1 class="h1">タブ</h1><div class="head-btns"><button type="button" class="icon-btn" data-yu="view" title="表示方法を切り替え">${grid?'<b style="font-size:22px">≡</b>':ic('grid4',22)}</button><button type="button" class="icon-btn danger" data-act="tab-del-all" title="すべて削除" ${tabs.length?'':'disabled'}>${ic('trash',22)}</button><button type="button" class="icon-btn" data-act="tab-add" title="新しく追加">${ic('plus',22)}</button><button type="button" class="icon-btn" data-act="split-open" title="分割表示">${ic('split',22)}</button></div></div>${
+    tabs.length?`<ul class="${grid?'tab-grid':'tab-list'}">${tabs.map(one).join('')}</ul>`:'<div class="empty" style="padding:30px 0">タブはありません</div>'}<div class="add-row"><button type="button" class="add-sec" data-act="tab-add">${ic('plus',20)} 新しく追加</button><button type="button" class="add-sec" data-act="split-open">分割表示</button></div></div>`;
+};
+const _del=tabDel;
+tabDel=function(id){const t=tabs.find(x=>x.id===id);if(t&&t.pin){toast('ピン留め中のタブは削除できません');return}_del(id)};
+tabDelAll=function(){
+  if(!tabs.length)return;
+  const backup=tabs.slice(),prev=activeTab;
+  tabs=tabs.filter(t=>t.pin);if(!tabs.some(t=>t.id===activeTab))activeTab=null;
+  saveTabs();if(onTabsPage())renderTabs();
+  snack('ピン留め以外のタブを削除しました','キャンセル',()=>{tabs=backup;activeTab=prev;saveTabs();if(onTabsPage())renderTabs()});
+};
+document.getElementById('view').addEventListener('click',e=>{
+  const b=e.target.closest('[data-yu]');if(!b)return;
+  if(b.dataset.yu==='view'){settings.tabView=settings.tabView==='grid'?'list':'grid';LS.set('mywiki.settings',settings);renderTabs()}
+  else if(b.dataset.yu==='pin'){const t=tabs.find(x=>x.id===b.dataset.id);if(t){t.pin=!t.pin;saveTabs();renderTabs()}}
+});
+/* 左右にドラッグして削除（ピン留め中は削除されない） */
+(function(){
+  let d=null;
+  const v=document.getElementById('view');
+  v.addEventListener('pointerdown',e=>{
+    const r=e.target.closest('[data-tid]');if(!r||e.target.closest('button'))return;
+    d={r,x:e.clientX,dx:0,on:false,pid:e.pointerId};
+  });
+  v.addEventListener('pointermove',e=>{
+    if(!d||e.pointerId!==d.pid)return;
+    d.dx=e.clientX-d.x;
+    if(!d.on&&Math.abs(d.dx)>8){d.on=true;try{v.setPointerCapture(e.pointerId)}catch{}}
+    if(d.on){d.r.style.transition='none';d.r.style.transform='translateX('+d.dx+'px)';d.r.style.opacity=String(Math.max(.3,1-Math.abs(d.dx)/300))}
+  });
+  const end=e=>{
+    if(!d||e.pointerId!==d.pid)return;
+    const x=d;d=null;if(!x.on)return;
+    x.r.style.transition='';
+    const t=tabs.find(q=>q.id===x.r.dataset.tid);
+    if(Math.abs(x.dx)>100&&t&&!t.pin){x.r.style.transform='translateX('+(x.dx>0?'120vw':'-120vw')+')';x.r.style.opacity='0';setTimeout(()=>tabDel(t.id),200)}
+    else{if(t&&t.pin&&Math.abs(x.dx)>100)toast('ピン留め中のタブは削除できません');x.r.style.transform='';x.r.style.opacity=''}
+    /* ドラッグ直後のクリックでページを開かない */
+    const stop=ev=>{ev.stopPropagation();ev.preventDefault()};
+    v.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>v.removeEventListener('click',stop,true),0);
+  };
+  v.addEventListener('pointerup',end);v.addEventListener('pointercancel',end);
+})();
+
+/* ---- 並び替えボタンを最初から表示（ブックマーク／すべての記事） ---- */
+const mv=()=>{const r=document.querySelector('.sort-row'),h=document.querySelector('.set-head');if(r&&h)h.appendChild(r)};
+const _rb=renderBookmarks;renderBookmarks=function(){bmSortOpen=true;_rb();mv()};
+const _ra=renderArticles;renderArticles=function(){artSortOpen=true;_ra();mv()};
+
+/* ---- 設定：文字サイズに「最大」を追加 ---- */
+const _rs=renderSettings;
+renderSettings=function(){
+  _rs();
+  const c=document.querySelector('[data-card="fontsize"] .theme-opts');
+  if(c&&!c.querySelector('[data-v="xxl"]')){
+    const b=document.createElement('button');b.className='theme-opt'+(settings.fontSize==='xxl'?' on':'');
+    b.dataset.act='fontsize';b.dataset.v='xxl';b.textContent='最大';c.appendChild(b);
+    if(settings.fontSize==='xxl')c.querySelectorAll('.theme-opt').forEach(x=>{if(x!==b)x.classList.remove('on')});
+  }
+};
+
+/* ---- 目次ボタンを ≡ に ---- */
+const _sa=showArticle;
+showArticle=function(a,o){_sa(a,o);document.querySelectorAll('.toc-open').forEach(b=>{b.textContent='≡';b.title='目次の開閉'})};
+
+/* ---- ページ内リンクのプレビュー（[[ ]] のリンクにカーソルを乗せる） ---- */
+const tip=document.createElement('div');tip.className='yu-tip';tip.hidden=true;document.body.appendChild(tip);
+document.addEventListener('mouseover',e=>{
+  const a=e.target.closest&&e.target.closest('#view a[href^="#/article/"]');
+  if(!a||(ed&&!ed.preview))return;
+  const ar=getArticle(a.getAttribute('href').split('/')[2]);if(!ar)return;
+  const t=textOf(ar.sections.map(s=>s.html).join(' ')).slice(0,90);
+  tip.textContent=t?t+(t.length>=90?'…':''):'（本文なし）';
+  const r=a.getBoundingClientRect();
+  tip.style.left=Math.max(8,Math.min(r.left,innerWidth-260))+'px';tip.style.top=(r.bottom+6)+'px';tip.hidden=false;
+});
+document.addEventListener('mouseout',e=>{if(e.target.closest&&e.target.closest('a'))tip.hidden=true});
+
+/* ---- 使い方ページに追記 ---- */
+GUIDE.sections.splice(5,0,{heading:'タブの新機能',media:[],html:[
+  '・タブのページ右上の□4つのボタンで、カード表示（2列）に切り替わります。≡ボタンで元の一覧表示に戻ります。',
+  '・ピン（📌）を押すと、そのタブは×や左右のドラッグで消せなくなります。もう一度押すと解除します。',
+  '・タブを左右にドラッグすると削除できます（ピン留め中を除く）。',
+  '・ページ内リンク（[[ ]]）にカーソルを乗せると、リンク先の冒頭が小さく表示されます。'].join('\n')});
+})();
+</script>
+
+<style>
+.more-wrap{position:relative;flex:none}
+.more-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:310;display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:160px;animation:yuIn .18s ease}
+body.bar-bottom .more-pop{top:auto;bottom:calc(100% + 8px)}
+#header.bar-v .more-pop{top:0;right:auto;left:calc(100% + 8px)}
+body.bar-right #header.bar-v .more-pop{left:auto;right:calc(100% + 8px)}
+#header .more-pop .icon-btn,#header .more-pop .tab-link{width:auto;height:auto;min-height:40px;border-radius:10px;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:6px 10px;white-space:nowrap}
+#header .more-pop .bl{display:inline;font-size:calc(14px*var(--fz))}
+#header .more-pop .logo{width:auto}
+</style>
+<script>
+(function(){
+ICONS.copy='<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>';
+window.toggleMore=function(b){
+  const w=b.closest('.more-wrap'),ex=$('.more-pop',w);
+  $$('.more-pop').forEach(x=>x.remove());if(ex)return;
+  const cur=getBarItems(),ids=Object.keys(BAR_DEFS).filter(k=>!['space','search','more'].includes(k)&&!cur.includes(k));
+  const p=document.createElement('div');p.className='more-pop';
+  p.innerHTML=ids.length?ids.map(barItemHTML).join(''):'<div class="hint" style="margin:6px">すべてバーに入っています</div>';
+  w.appendChild(p);renderLogos();updateNav();updateTabBtn();
+};
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-bar="more"]'))return;
+  const pop=e.target.closest('.more-pop');
+  if(!pop||e.target.closest('a,[data-bar]'))setTimeout(()=>$$('.more-pop').forEach(x=>x.remove()),0);
+});
+window.copySec=function(el){
+  if(!ed)return;commit();
+  const s=ed.a.sections[+el.closest('.section').dataset.i];if(!s)return;
+  ed.secClip={sid:s.sid,data:JSON.parse(JSON.stringify(s))};
+  toast('目次をコピーしました（Ctrl+Vで下に複製）');
+};
+window.pasteSec=function(){
+  if(!ed||!ed.secClip)return;commit();
+  let i=ed.a.sections.findIndex(s=>s.sid===ed.secClip.sid);if(i<0)i=ed.a.sections.length-1;
+  const n=JSON.parse(JSON.stringify(ed.secClip.data));n.sid=uid();n.media.forEach(m=>{m.mid=uid()});
+  ed.a.sections.splice(i+1,0,n);ed.placing=null;renderEditor();commit();toast('目次を複製しました');
+};
+window.loadFont=function(){
+  if(!assets.font)return;
+  let s=document.getElementById('yuFontFace');
+  if(!s){s=document.createElement('style');s.id='yuFontFace';document.head.appendChild(s)}
+  s.textContent='@font-face{font-family:"YUCustom";src:url("'+assets.font+'")}';
+};
+window.pickFont=function(){
+  if(settings.fontFamily==='custom'){
+    settings.fontFamily='gothic';assets.font=null;DB.delAsset('font').catch(()=>{});
+    LS.set('mywiki.settings',settings);applyFontFamily();rerenderSettings();toast('フォントのインポートを解除しました');return;
+  }
+  const i=document.createElement('input');i.type='file';i.accept='.ttf,.otf,.woff,.woff2,font/*';
+  i.onchange=()=>{
+    const f=i.files[0];if(!f)return;
+    if(f.size>15*1024*1024){toast('フォントが大きすぎます（15MBまで）');return}
+    const fr=new FileReader();
+    fr.onload=async()=>{
+      assets.font=fr.result;
+      try{await DB.putAsset('font',fr.result)}catch{toast('保存に失敗しました（このセッションのみ有効）')}
+      loadFont();settings.fontFamily='custom';LS.set('mywiki.settings',settings);applyFontFamily();rerenderSettings();toast('フォントをインポートしました');
+    };
+    fr.readAsDataURL(f);
+  };
+  i.click();
+};
+document.addEventListener('click',async e=>{
+  if(!e.target.closest('#p2pPaste'))return;
+  try{const t=await navigator.clipboard.readText();const a=$('#p2pIn');if(a){a.value=t;toast('貼り付けました')}}
+  catch{toast('貼り付けできませんでした。入力欄を長押しして貼り付けてください')}
+});
+/* 使い方：取捨選択と重要な要素の追加 */
+GUIDE.sections=GUIDE.sections.filter(s=>!['ショートカット・通知','ゴミ箱について'].includes(s.heading));
+GUIDE.sections.splice(2,0,{heading:'特に重要な使い方',media:[],html:[
+  '・保存：Ctrl+Sで確定、Ctrl+Shift+Sで一時保存。30秒ごとに自動で一時保存されます。',
+  '・リンク：[[記事名]]、[[記事名§目次名]]、{{目次名}}で記事や目次へのリンクを作れます。',
+  '・目次のコピー：編集中、目次セクション右上のコピーマークを押し、Ctrl+Vで下に複製できます。',
+  '・バックアップ：設定の「エクスポート」で定期的に保存。別の端末へは「他の端末へ共有」を使います。',
+  '・削除した記事は設定の「ゴミ箱」に30日間残ります。「?」キーでショートカット一覧が開きます。',
+  '・フォントと背景の「インポート」は、押すと自分のフォント・画像を使え、もう一度押すと解除されます。背景画像のまま色も変えられます。'].join('\n')});
 })();
 </script>
 </body>
