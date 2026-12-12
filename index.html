@@ -610,7 +610,12 @@ const ICONS={
  full:'<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
  type:'<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
- video:'<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m22 8-5 4 5 4V8z"/>'
+ video:'<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m22 8-5 4 5 4V8z"/>',
+ table:'<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 12h18M9 5v14M15 5v14"/>',
+ plusPen:'<path d="M10 3v12M4 9h12"/><path d="M15 21l-2.5.7.7-2.5L19 13.5a1.4 1.4 0 0 1 2 2z"/>',
+ plusSq:'<path d="M10 3v12M4 9h12"/><rect x="14" y="14" width="8" height="8" rx="1.5"/>',
+ copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ paste:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>'
 };
 const ic=(n,s=22,f=false)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 
@@ -702,7 +707,7 @@ const LS={
   get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{toast('保存できませんでした')}}
 };
-const DEFAULT_SETTINGS={theme:'light',fontSize:'m',barMode:'default',barPos:'top',barItems:null,fontFamily:'gothic',bgImage:false,bmSort:'added',homeHist:false,homeBm:false,homeLogo:true,tocOpen:true};
+const DEFAULT_SETTINGS={theme:'light',fontSize:'m',barMode:'default',barPos:'top',barItems:null,fontFamily:'gothic',bgImage:false,bmSort:'added',homeHist:false,homeBm:false,homeLogo:true,homeSearch:true,homeCount:true,tocOpen:true};
 let settings=Object.assign({},DEFAULT_SETTINGS,LS.get('mywiki.settings',{}));
 let hist=LS.get('mywiki.history',[]);        // {i,w,d,t,hd?}  hd=検索バーの候補から消した印（履歴ページには残る）
 let bms=LS.get('mywiki.bookmarks',[]);       // {id,t}
@@ -1022,7 +1027,7 @@ function route(){
   if(page!=='tabs'&&page!=='split'&&!PANE)trackTab(h);
   isArticlePage=(page==='article'||page==='guide'||page==='version'||page==='diff');
   const tb=$('#toTopBtn');if(tb)tb.hidden=true;
-  const fw=$('#fabWrap');if(fw){fw.hidden=!isArticlePage;if(fabOpen&&isArticlePage)buildFab();else $('#fabMenu').hidden=true}
+  const fw=$('#fabWrap');if(fw){fw.hidden=!isArticlePage;if(fabOpen&&isArticlePage)buildFab();else{$('#fabMenu').hidden=true;$('#fabBtn').innerHTML=ic('dots',22)}}
   const tlp=$('#prevTelop');if(tlp)tlp.hidden=true;
   const pages={home:renderHome,search:()=>renderSearch(arg),article:()=>renderArticle(arg),edit:()=>renderEdit(arg),'new':()=>renderNew(arg),tabs:renderTabs,split:renderSplit,trash:renderTrash,share:renderShare,articles:renderArticles,diff:renderDiff,history:renderHistory,bookmarks:renderBookmarks,settings:renderSettings,guide:renderGuide,versions:()=>renderVersions(arg),version:()=>renderVersion(arg)};
   (pages[page]||renderHome)();
@@ -1153,9 +1158,9 @@ const splitFrame=k=>$('.split-pane[data-p="'+k+'"] .split-frame');
 /* ---------- ホーム（設定で履歴＝左／ブックマーク＝右を表示） ---------- */
 function homeSideHTML(kind){
   if(kind==='hist'){
-    const ws=recentWords(15,true);
+    const ws=state.articles.filter(a=>opened[a.id]).sort((x,y)=>opened[y.id]-opened[x.id]).slice(0,15);
     return `<aside class="home-side left"><div class="hs-t">${ic('clock',18)}<a class="hs-tl" href="#/history">履歴</a></div>${
-      ws.length?`<ul>${ws.map(w=>`<li><button type="button" class="hs-item" data-act="h-open" data-w="${esc(w)}" title="${esc(w)}">${esc(w)}</button></li>`).join('')}</ul>`:'<div class="hs-none">履歴はありません</div>'}</aside>`;
+      ws.length?`<ul>${ws.map(a=>`<li><a class="hs-item" href="#/article/${a.id}" title="${esc(a.title)}">${esc(a.title)}</a></li>`).join('')}</ul>`:'<div class="hs-none">履歴はありません</div>'}</aside>`;
   }
   const list=sortedBM(),cur=settings.bmSort||'added';
   const opts=SORTS.map(([v,n])=>`<option value="${v}" ${cur===v?'selected':''}>${n}</option>`).join('');
@@ -1167,8 +1172,8 @@ function renderHome(){
   const two=settings.homeHist||settings.homeBm;
   const L=settings.homeHist?homeSideHTML('hist'):(two?'<div></div>':'');
   const R=settings.homeBm?homeSideHTML('bm'):(two?'<div></div>':'');
-  $('#view').innerHTML=`<div class="home"><div class="home-grid${two?' two':''}">${L}<div class="home-top">${settings.homeLogo?logoHTML('big'):''}<div id="homeSearch"></div><a class="count" href="#/articles">記事数 ${state.articles.length}件</a></div>${R}</div><div id="allList" class="all-list" hidden></div></div>`;
-  $('#homeSearch').appendChild(buildSearch(true).el);
+  $('#view').innerHTML=`<div class="home"><div class="home-grid${two?' two':''}">${L}<div class="home-top">${settings.homeLogo?logoHTML('big'):''}${settings.homeSearch!==false?'<div id="homeSearch"></div>':''}${settings.homeCount!==false?`<a class="count" href="#/articles">記事数 ${state.articles.length}件</a>`:''}</div>${R}</div><div id="allList" class="all-list" hidden></div></div>`;
+  const hs=$('#homeSearch');if(hs){hs.appendChild(buildSearch(true).el);requestAnimationFrame(()=>{const w=hs.offsetWidth;if(w>0){hs.style.width=w+'px';hs.style.maxWidth='100%'}})}
 }
 function toggleList(){
   const box=$('#allList');if(!box)return;
@@ -1212,7 +1217,7 @@ function articleHTML(a,o={}){
   }).join('');
   let tools='';
   if(o.guide)tools=starBtn('guide');
-  else if(!o.ver&&!o.preview)tools=`<a class="icon-btn" href="#/edit/${a.id}" title="編集">${ic('pencil')}</a><button class="icon-btn danger" data-act="del-article" data-id="${a.id}" title="削除">${ic('trash')}</button><a class="icon-btn" href="#/versions/${a.id}" title="編集履歴">${ic('clock')}</a>${starBtn(a.id)}`;
+  else if(!o.ver&&!o.preview)tools=`<a class="icon-btn" href="#/edit/${a.id}" title="編集">${ic('pencil')}</a><button class="icon-btn danger" data-act="del-article" data-id="${a.id}" title="削除">${ic('trash')}</button><a class="icon-btn" href="#/versions/${a.id}" title="編集履歴">${ic('clock')}</a><button class="icon-btn" data-act="art-copy-id" data-id="${a.id}" title="記事をコピー">${ic('copy')}</button>${starBtn(a.id)}`;
   const banner=o.preview?'':o.ver?`<div class="ver-banner">${esc(fmtDT(o.ver.t))} 時点の版を表示しています。<a href="#/versions/${o.ver.id}">編集履歴へ戻る</a><a href="#/article/${o.ver.id}">最新の記事へ</a><a href="#/diff/${o.ver.id}/${o.ver.idx}/prev">差分を表示</a><button type="button" class="mini-btn" data-act="restore-version" data-id="${o.ver.id}" data-idx="${o.ver.idx}">復元する</button></div>`:'';
   const openBtn=toc?`<button type="button" class="mini-btn toc-open" data-act="toc-toggle">目次を開く</button>`:'';
   const closedCls=(!toc||!settings.tocOpen)?' toc-closed':'';
@@ -1391,10 +1396,10 @@ const GUIDE={id:'guide',title:'YUpediaの使い方',tags:[],sections:[
   '・設定の「設定」の右にある「並び替え」を押すと、各項目をドラッグして並び順を変えられます。「デフォルトに戻す」で初期の並びに戻せ、「完了」で確定します。',
   '・文字サイズ（小・中・大・特大）、フォント（ゴシック・明朝体）、背景の色（白・黒・時間に合わせる・カスタム）、背景の画像を設定できます。「カスタム」は、パレットやカラーコードで好きな色にでき、文字色は自動で白か黒になります。',
   '・ホーム画面：ロゴ・履歴・ブックマークを表示するか選べます。ホーム画面の「履歴」「ブックマーク」の文字を押すと、それぞれのページが開きます。',
-  '・タブの名前：ブラウザのタブに表示される名前（例：設定 -YUpedia）の「YUpedia」の部分を変えられます。',
-  '・ページバーの表示方法：「常に表示」「最上部」「デフォルト」「矢印」から1つ選びます。常に表示は、いつでも表示します。最上部は、ページの一番上にいるときだけ表示します。デフォルトは、上にスクロールするとフェードインし、下にスクロールするとフェードアウトします。矢印は、画面の端の▽を押すと現れ（△に変化）、△を押すと隠れます。矢印はドラッグで位置を動かせます。矢印を押して開いたバーは、矢印を押すまで閉じません。Ctrl+Mで開いたバーは、バー以外を押すと閉じます。画面の端をクリックする・端から内側へなぞっても開き、その場合はバーのボタンやバー以外を押すと閉じます（検索バーの×では閉じません）。バーの大きさは、同じ項目の「ページバーの大きさ」で変えられます。',
+  '・ページの名前：ページ内の表示（検索バーなど）とブラウザのタブの名前を、好きな名前に変えられます。',
+  '・ページバーの表示方法：「常に表示」「最上部」「自動表示」「矢印」から1つ選びます。常に表示は、いつでも表示します。最上部は、ページの一番上にいるときだけ表示します。自動表示は、上にスクロールするとフェードインし、下にスクロールするとフェードアウトします。矢印は、画面の端の▽を押すと現れ（△に変化）、△を押すと隠れます。矢印はドラッグで位置を動かせます。矢印を押して開いたバーは、矢印を押すまで閉じません。Ctrl+Mで開いたバーは、バー以外を押すと閉じます。画面の端をクリックする・端から内側へなぞっても開き、その場合はバーのボタンやバー以外を押すと閉じます（検索バーの×では閉じません）。バーの大きさは、同じ項目の「ページバーの大きさ」で変えられます。',
   '・ページバーの表示位置：上・下・右・左から選べます。',
-  '・ページバーの並び順：ページバーの絵の上で、ボタンをドラッグして並べ替えられます。ボタンを押すと右上に×が出て、押すと消せます。下の「追加できるボタン」を押すか、ドラッグして好きな位置に落とすと追加できます。「空白」（ボタンの間隔）や、全画面表示・ゴミ箱・すべての記事のボタンもあります。「追加できるボタン」には全てのボタンが常に表示され、押すかドラッグして追加できます。バーに「その他（︙）」を入れると、バーにないボタンをそこから開けます。バーのボタンをその欄にドラッグしても消せます（設定ボタンは最低1つ必要です）。検索バーは、どのページでも中央の同じ位置に表示されます。',
+  '・ページバーの並び順：ページバーの絵の上で、ボタンをドラッグして並べ替えられます。ボタンを押すと右上に×が出て、押すと消せます。下の「追加できるボタン」を押すか、ドラッグして好きな位置に落とすと追加できます。「空白」（ボタンの間隔）や、全画面表示・ゴミ箱・すべての記事のボタンもあります。「追加できるボタン」には全てのボタンが常に表示され、押すかドラッグして追加できます。バーに「その他」を入れると、バーにないボタンをそこから開けます。バーのボタンをその欄にドラッグしても消せます（設定ボタンは最低1つ必要です）。検索バーは、どのページでも中央の同じ位置に表示されます。',
   '・ロゴ・アイコン画像：ロゴやファビコンが表示されないときは、ここで画像を選ぶとブラウザに保存されます。'].join('\n')},
  {heading:'データのエクスポート・インポート・削除',media:[],html:[
   '・エクスポート：「すべてエクスポート」は、記事・ブックマーク・履歴・設定・画像を1つのファイルに保存します。「記事をエクスポート」は、一覧から選んだ記事だけを保存します。ファイルは自動で圧縮され、「編集履歴を含めない」を選ぶとさらに小さくなります。ときどきバックアップしておくと安心です。',
@@ -1457,7 +1462,7 @@ function renderArticles(){
   const cur=settings.artSort||'title',list=sortedArticlesBy(cur);
   $('#view').innerHTML=`<div class="page"><div class="set-head"><h1 class="h1">すべての記事（${list.length}件）</h1>${list.length?'<button type="button" class="btn" data-act="art-sort-toggle">並べ替え</button>':''}</div>${
     artSortOpen&&list.length?`<div class="sort-row">${SORTS.map(([v,n])=>`<button class="btn sort-opt${cur===v?' on':''}" data-act="art-sort" data-v="${v}">${cur===v?'✓ ':''}${n}</button>`).join('')}</div>`:''}${
-    list.length?`<ul class="bm-list">${list.map(a=>{const on=isBM(a.id);return `<li class="h-item art-row"><a class="h-word" href="#/article/${a.id}" title="${esc(a.title)}"><span>${esc(a.title)}</span></a><a class="icon-btn" href="#/edit/${a.id}" title="編集">${ic('pencil',20)}</a><button type="button" class="icon-btn danger" data-act="del-article" data-id="${a.id}" title="削除">${ic('trash',20)}</button><a class="icon-btn" href="#/versions/${a.id}" title="編集履歴">${ic('clock',20)}</a><button type="button" class="icon-btn star${on?' on':''}" data-act="bm-toggle" data-id="${a.id}" data-s="20" title="ブックマーク">${ic('star',20,on)}</button></li>`}).join('')}</ul>`
+    list.length?`<ul class="bm-list">${list.map(a=>{const on=isBM(a.id);return `<li class="h-item art-row"><a class="h-word" href="#/article/${a.id}" title="${esc(a.title)}"><span>${esc(a.title)}</span></a><a class="icon-btn" href="#/edit/${a.id}" title="編集">${ic('pencil',20)}</a><button type="button" class="icon-btn danger" data-act="del-article" data-id="${a.id}" title="削除">${ic('trash',20)}</button><a class="icon-btn" href="#/versions/${a.id}" title="編集履歴">${ic('clock',20)}</a><button type="button" class="icon-btn" data-act="art-copy-id" data-id="${a.id}" title="記事をコピー">${ic('copy',20)}</button><button type="button" class="icon-btn star${on?' on':''}" data-act="bm-toggle" data-id="${a.id}" data-s="20" title="ブックマーク">${ic('star',20,on)}</button></li>`}).join('')}</ul>`
     :'<div class="empty">まだ記事がありません</div>'}</div>`;
 }
 
@@ -1502,22 +1507,24 @@ function renderSettings(){
     <p class="hint">「時間に合わせる」は18時〜翌6時が黒。「カスタム」はパレットかカラーコードで色を決められます。</p>`),
   home:card('home',`<div class="set-t">ホーム画面</div>
     <label class="chk-row"><input type="checkbox" class="chk blue" data-act="home-logo" ${settings.homeLogo?'checked':''}>ロゴ（中央に表示）</label>
+    <label class="chk-row"><input type="checkbox" class="chk blue" data-act="home-search" ${settings.homeSearch!==false?'checked':''}>検索バー</label>
+    <label class="chk-row"><input type="checkbox" class="chk blue" data-act="home-count" ${settings.homeCount!==false?'checked':''}>記事数</label>
     <label class="chk-row"><input type="checkbox" class="chk blue" data-act="home-hist" ${settings.homeHist?'checked':''}>履歴（ページの左側に表示）</label>
     <label class="chk-row"><input type="checkbox" class="chk blue" data-act="home-bm" ${settings.homeBm?'checked':''}>ブックマーク（ページの右側に表示）</label>
     <p class="hint">ホーム画面に表示する項目を選びます。</p>`),
-  sitename:card('sitename',`<div class="set-t">タブの名前</div>
+  sitename:card('sitename',`<div class="set-t">ページの名前</div>
     <div class="row"><input id="siteNameInput" class="m-input" maxlength="40" autocomplete="off" placeholder="YUpedia" value="${esc(settings.siteName||'')}" style="flex:1;min-width:0"><button type="button" class="btn" data-act="sitename-save">保存</button></div>
-    <p class="hint">ブラウザのタブに出る名前の「YUpedia」の部分を変えます。</p>`),
+    <p class="hint">このアプリの名前を、画面の表示とブラウザのタブの名前に使います。空欄で初期の名前に戻ります。</p>`),
   barmode:card('barmode',`<div class="set-t">ページバーの表示方法</div>
     <div class="theme-opts">
       <button class="theme-opt ${bm==='always'?'on':''}" data-act="barmode" data-v="always">常に表示</button>
       <button class="theme-opt ${bm==='attop'?'on':''}" data-act="barmode" data-v="attop">最上部</button>
     </div>
     <div class="theme-opts" style="margin-top:12px">
-      <button class="theme-opt ${bm==='default'?'on':''}" data-act="barmode" data-v="default">デフォルト</button>
+      <button class="theme-opt ${bm==='default'?'on':''}" data-act="barmode" data-v="default">自動表示</button>
       <button class="theme-opt ${bm==='arrow'?'on':''}" data-act="barmode" data-v="arrow">矢印</button>
     </div>
-    <p class="hint">常に表示／最上部（ページの一番上のときだけ）／デフォルト（上スクロールで出て、下スクロールで消える）／矢印（▽△やCtrl+Mで出し入れ）。1つだけ選べます。</p>
+    <p class="hint">常に表示／最上部（ページの一番上のときだけ）／自動表示（上スクロールで出て、下スクロールで消える）／矢印（▽△やCtrl+Mで出し入れ）。1つだけ選べます。</p>
     <div class="set-t" style="margin-top:18px">ページバーを表示する位置</div>
     <div class="theme-opts">
       <button class="theme-opt ${bp==='top'?'on':''}" data-act="barpos" data-v="top">上に表示</button>
@@ -1526,10 +1533,10 @@ function renderSettings(){
       <button class="theme-opt ${bp==='left'?'on':''}" data-act="barpos" data-v="left">左に表示</button>
     </div>
     <div class="set-t" style="margin-top:18px">ページバーの大きさ</div>
-    <div class="row"><input type="range" id="barScaleRange" min="70" max="180" step="5" value="${Math.round((+settings.barScale||1)*100)}" style="flex:1;min-width:120px"><span id="barScaleVal" style="min-width:48px;text-align:right">${Math.round((+settings.barScale||1)*100)}%</span><button type="button" class="btn" data-act="bar-scale-reset">標準</button></div>`),
+    <div class="row"><input type="range" id="barScaleRange" min="30" max="180" step="5" value="${Math.round((+settings.barScale||1)*100)}" style="flex:1;min-width:120px"><span id="barScaleVal" style="min-width:48px;text-align:right">${Math.round((+settings.barScale||1)*100)}%</span><button type="button" class="btn" data-act="bar-scale-reset">標準</button></div>`),
   barorder:card('barorder',`<div class="set-t">ページバーの並び順</div>
     ${mockHTML()}
-    <p class="hint">ドラッグで並べ替え。ボタンを押すと出る×で消せます。「その他（︙）」をバーに入れると、バーにないボタンをそこに表示できます。</p>
+    <p class="hint">ドラッグで並べ替え。ボタンを押すと出る×で消せます。「その他」をバーに入れると、バーにないボタンをそこに表示できます。</p>
     <div class="btn-row" style="margin-top:10px"><button class="btn" data-act="bar-reset">初期の並びに戻す</button></div>`),
   guide:card('guide',`<div class="set-t">使い方</div>
     <div class="btn-row"><a class="btn" href="#/guide">使い方のページを開く</a><button type="button" class="btn" data-act="shortcuts">ショートカット一覧</button></div>`),
@@ -1554,7 +1561,7 @@ function renderSettings(){
     <p>記事・ブックマーク・履歴・設定・一時保存・保存した画像をすべて削除します。この操作は元に戻せません。</p>
     <button class="btn danger" data-act="wipe">全データを削除</button>`,' danger-zone')
   };
-  $('#view').innerHTML=`<div class="page${setReorder?' reorder':''}"><div class="set-head"><h1 class="h1">設定</h1><button type="button" class="btn${setReorder?' primary':''}" data-act="set-reorder">${setReorder?'完了':'並び替え'}</button>${setReorder?'<button type="button" class="btn" data-act="set-reset">デフォルトに戻す</button>':''}</div>${setOrderList().map(id=>cards[id]).join('')}</div>`;
+  $('#view').innerHTML=`<div class="page${setReorder?' reorder':''}"><div class="set-head"><h1 class="h1">設定</h1><button type="button" class="btn${setReorder?' primary':''}" data-act="set-reorder">${setReorder?'完了':'並び替え'}</button><button type="button" class="btn warn-btn" data-act="set-all-reset">すべてリセット</button>${setReorder?'<button type="button" class="btn" data-act="set-reset">デフォルトに戻す</button>':''}</div>${setOrderList().map(id=>cards[id]).join('')}</div>`;
   initMock();
   if(setReorder)initSortable($('#view .page'),{item:'.set-card',handle:'.drag-h',done:l=>{settings.setOrder=l;LS.set('mywiki.settings',settings)}});
 }
@@ -1654,7 +1661,7 @@ async function readImportText(file){
   }
   return new TextDecoder().decode(buf);
 }
-let xferLight=true;
+let xferLight=true,xferImg=true;
 async function copyText(t){
   try{await navigator.clipboard.writeText(t);return true}catch{}
   try{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0;top:0;left:0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch{return false}
@@ -1664,7 +1671,8 @@ function copyData(ids,light){
   copyText(json).then(ok=>toast(ok?'データをコピーしました（'+Math.round(json.length/1024)+'KB）。貼り付けて送れます':'コピーできませんでした'));
 }
 async function exportData(ids,light){
-  const {json,name,count}=buildExport(ids,light);
+  let {json,name,count}=buildExport(ids,light);
+  if(xferImg){toast('画像を圧縮しています…');try{json=await slimJson(json)}catch{}}
   let blob=new Blob([json],{type:'application/json'}),fname=name;
   try{if(window.CompressionStream){blob=await gzipText(json);fname=name+'.gz'}}catch{}
   const url=URL.createObjectURL(blob);
@@ -1675,20 +1683,21 @@ async function exportData(ids,light){
   toast('エクスポートしました（記事'+count+'件・'+Math.round(blob.size/1024)+'KB）');
 }
 /* 送り方の選択（共有・コピー・エクスポート・直接送信で共通） */
-const XFER_WORD={export:'エクスポート',copy:'コピー'};
+const XFER_WORD={export:'エクスポート',copy:'コピー',share:'共有'};
 function doXfer(kind,ids){
   const light=xferLight;
   if(kind==='copy')copyData(ids,light);
+  else if(kind==='share')shareFile(ids,light);
   else exportData(ids,light);
 }
 function openTransfer(kind){
   const word=XFER_WORD[kind]||'エクスポート';
   const box=document.createElement('div');box.className='modal-box';
-  box.innerHTML=`<button type="button" class="modal-x icon-btn" aria-label="閉じる">${ic('x')}</button><h3>${word}</h3><p>どちらを${word}しますか？</p><div class="col-btns"><button type="button" class="btn primary" data-r="all">すべて${word}</button><button type="button" class="btn" data-r="pick">記事を${word}</button></div><label class="chk-row" style="margin-top:10px"><input type="checkbox" id="xLight" class="chk blue" ${xferLight?'checked':''}>編集履歴を含めない（データが小さくなります）</label>`;
+  box.innerHTML=`<button type="button" class="modal-x icon-btn" aria-label="閉じる">${ic('x')}</button><h3>${word}</h3><p>どちらを${word}しますか？</p><div class="col-btns"><button type="button" class="btn primary" data-r="all">すべて${word}</button><button type="button" class="btn" data-r="pick">記事を${word}</button></div><label class="chk-row" style="margin-top:10px"><input type="checkbox" id="xLight" class="chk blue" ${xferLight?'checked':''}>編集履歴を含めない（データが小さくなります）</label><label class="chk-row"><input type="checkbox" id="xImg" class="chk blue" ${xferImg?'checked':''}>画像を軽くする（見た目はほぼ同じで、容量が大きく減ります）</label>`;
   const close=openModal(box);
   box.onclick=e=>{
     const b=e.target.closest('[data-r]');if(!b)return;
-    xferLight=$('#xLight',box).checked;
+    xferLight=$('#xLight',box).checked;xferImg=$('#xImg',box).checked;
     if(b.dataset.r==='all'){close();doXfer(kind,null)}
     else if(b.dataset.r==='pick')showPicker(box,kind,close,word);
   };
@@ -1719,7 +1728,8 @@ function renderShare(){
   setTitle('共有 -YUpedia');
   $('#view').innerHTML=`<div class="page"><div class="page-head"><h1 class="h1">共有</h1></div>
   <p class="hint" style="margin:0 0 14px">記事を別の端末へ移す方法を選びます。</p>
-  <div class="card pad set-card"><div class="set-t">① コピーして送る</div><p class="hint" style="margin:0 0 12px">データを文字としてコピーし、メールやメモなどに貼り付けて送ります。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="copy">データをコピー</button><button type="button" class="btn" data-act="import-paste">貼り付けて受け取る</button></div></div></div>`;
+  <div class="card pad set-card"><div class="set-t">① コピーして送る</div><p class="hint" style="margin:0 0 12px">データを文字としてコピーし、メールやメモなどに貼り付けて送ります。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="copy">データをコピー</button><button type="button" class="btn" data-act="import-paste">貼り付けて受け取る</button></div></div>
+  <div class="card pad set-card"><div class="set-t">② ファイルで共有</div><p class="hint" style="margin:0 0 12px">端末の共有メニュー（近距離共有・メール・Teamsなど）から、データのファイルを直接送れます。</p><div class="btn-row"><button type="button" class="btn primary" data-act="xfer" data-k="share">共有メニューを開く</button></div></div></div>`;
 }
 const normTags=t=>Array.isArray(t)?t.filter(x=>typeof x==='string'&&x).map(String):[];
 const normSecs=(secs,needSrc)=>(Array.isArray(secs)?secs:[]).map(s=>({
@@ -1822,6 +1832,7 @@ function renderNew(t){
   t=t||'';
   startEditor({id:null,title:t,tags:[],sections:[]},true);
   setTitle('ページ作成 -YUpedia');
+  const ti=$('#titleInput');if(ti){ti.focus();ti.setSelectionRange(ti.value.length,ti.value.length)}
 }
 function renderEdit(id){const a=getArticle(id);if(!a)return renderNotFound();startEditor(a,false);setTitle(a.title+'を編集 -YUpedia')}
 function startEditor(a,isNew){
@@ -1850,7 +1861,7 @@ function mediaHTML(m){
 }
 const mediaColHTML=s=>s.media.map(mediaHTML).join('')||'<div class="media-empty">画像・映像・音声</div>';
 const secHTML=(s,i)=>`<div class="card section" data-i="${i}"><div class="sec-top"><span class="sec-no">目次セクション ${i+1}</span><span style="display:flex;gap:2px"><button class="sec-del" data-act="sec-copy" title="この目次をコピー（Ctrl+Vで下に複製）">${ic('copy',18)}</button><button class="sec-del" data-act="sec-del" title="このセクションを削除">${ic('trash',18)}</button></span></div><div class="sec-grid"><div class="sec-left"><label class="lbl">目次を入力</label><input class="sec-heading" type="text" autocomplete="off"><label class="lbl">テキストを入力</label><div class="rich" contenteditable="true" spellcheck="false"></div></div><div class="sec-right">${mediaColHTML(s)}</div></div></div>`;
-const addBtnHTML=pos=>`<button type="button" class="add-sec" data-act="add-sec" data-pos="${pos}">${ic('plus',20)} 目次を追加</button>`;
+const addBtnHTML=pos=>`<button type="button" class="add-sec" data-act="add-sec" data-pos="${pos}">${ic('plus',20)} 目次を追加<span class="paste-mini" data-act="sec-paste" data-pos="${pos}" title="コピーした目次を追加">${ic('paste',20)}</span></button>`;
 function secsHTML(a){
   let h=addBtnHTML(0);
   a.sections.forEach((s,i)=>{h+=secHTML(s,i)+addBtnHTML(i+1)});
@@ -1886,7 +1897,7 @@ function renumberSecs(){
 
 function renderEditor(){
   const y=window.scrollY,a=ed.a;
-  $('#view').innerHTML=`<div class="page" id="editor"><div class="page-head"><h1 class="h1">${ed.isNew?'ページを作成':'ページを編集'}</h1></div><div class="field-label">見出し</div><div class="card"><input id="titleInput" class="title-input" type="text" autocomplete="off"></div><div id="secs">${secsHTML(a)}</div></div>`;
+  $('#view').innerHTML=`<div class="page" id="editor"><div class="page-head"><div class="set-head" style="margin:0"><h1 class="h1">${ed.isNew?'ページを作成':'ページを編集'}</h1><button type="button" class="icon-btn" data-act="art-copy" title="記事全体をコピー">${ic('copy',22)}</button><button type="button" class="icon-btn" data-act="art-paste" title="コピーした記事に置き換え (Ctrl+V)">${ic('paste',22)}</button></div></div><div class="field-label">見出し</div><div class="card"><input id="titleInput" class="title-input" type="text" autocomplete="off"></div><div id="secs">${secsHTML(a)}</div></div>`;
   $('#titleInput').value=a.title;
   $$('.section').forEach((el,i)=>fillSection(el,a.sections[i]));
   window.scrollTo(0,y);ed.lastRange=null;
@@ -2462,7 +2473,11 @@ function fabContext(){
   return {kind:'other'};
 }
 let fabOpen=false;
-function toggleFab(){if(fabOpen){fabOpen=false;$('#fabMenu').hidden=true;return}fabOpen=true;buildFab(true)}
+function toggleFab(){
+  const m=$('#fabMenu');
+  if(fabOpen){fabOpen=false;$('#fabBtn').innerHTML=ic('dots',22);m.classList.remove('anim');m.classList.add('out');setTimeout(()=>{if(!fabOpen){m.hidden=true;m.classList.remove('out')}},230);return}
+  fabOpen=true;buildFab(true);
+}
 function buildFab(anim){
   const m=$('#fabMenu');
   const c=fabContext();
@@ -2473,7 +2488,7 @@ function buildFab(anim){
     const a=getArticle(c.id);
     if(a)h+=`<a class="icon-btn fab-it" href="#/edit/${a.id}" title="編集" aria-label="編集">${ic('pencil',22)}</a>`+btn('del',ic('trash',22),'削除')+`<a class="icon-btn fab-it" href="#/versions/${a.id}" title="編集履歴" aria-label="編集履歴">${ic('clock',22)}</a>`+star(a.id);
   }else if(c.kind==='guide')h+=star('guide');
-  m.innerHTML=h;m.classList.toggle('anim',!!anim);m.hidden=false;
+  m.innerHTML=h;m.classList.remove('out');m.classList.toggle('anim',!!anim);m.hidden=false;$('#fabBtn').innerHTML=ic('x',22);
 }
 /* ---- 簡易の目次パネル（編集中はドラッグで順序を変えられる） ---- */
 function tocItems(){
@@ -2715,7 +2730,7 @@ async function discardEditor(){
 function saveSiteName(){
   const i=$('#siteNameInput');if(!i)return;
   settings.siteName=i.value.trim().slice(0,40);LS.set('mywiki.settings',settings);applyTitle();
-  toast(settings.siteName?'タブの名前を「'+settings.siteName+'」にしました':'タブの名前を「YUpedia」に戻しました');
+  toast(settings.siteName?'ページの名前を「'+settings.siteName+'」にしました':'ページの名前を初期に戻しました');
 }
 const BG_COLORS=['#ffffff','#f5f5f4','#fef3c7','#dcfce7','#dbeafe','#fce7f3','#ede9fe','#fed7aa','#1e293b','#0f172a','#1c1917','#14532d'];
 function applyCustomBg(c){
@@ -2786,6 +2801,11 @@ view.addEventListener('click',e=>{
     case 'bg-import':if(settings.bgImage&&assets.bg){settings.bgImage=false;assets.bg=null;DB.delAsset('bg').catch(()=>{});LS.set('mywiki.settings',settings);applyBg();rerenderSettings();toast('背景の画像を解除しました')}else pickAsset('bg');break;
     case 'font-import':pickFont();break;
     case 'sec-copy':copySec(el);break;
+    case 'sec-paste':pasteSecAt(+el.dataset.pos);break;
+    case 'art-copy':copyArt();break;
+    case 'art-paste':pasteArt();break;
+    case 'art-copy-id':copyArtId(el.dataset.id);break;
+    case 'set-all-reset':settingsResetAll();break;
     case 'asset-pick':pickAsset(el.dataset.k);break;
     case 'asset-reset':resetAsset(el.dataset.k);break;
     case 'share':navigate('#/share');break;
@@ -2877,6 +2897,8 @@ view.addEventListener('change',e=>{
     case 'bm-item':el.checked?bmSel.add(el.dataset.i):bmSel.delete(el.dataset.i);renderBookmarks();break;
     case 'split-sel':{const k=el.dataset.p;split[k]=el.value;LS.set('mywiki.split',split);const f=splitFrame(k);if(f)f.src=paneSrc(el.value);return}
     case 'home-logo':settings.homeLogo=el.checked;LS.set('mywiki.settings',settings);toast('設定を保存しました');return;
+    case 'home-search':settings.homeSearch=el.checked;LS.set('mywiki.settings',settings);toast('設定を保存しました');return;
+    case 'home-count':settings.homeCount=el.checked;LS.set('mywiki.settings',settings);toast('設定を保存しました');return;
     case 'home-hist':settings.homeHist=el.checked;LS.set('mywiki.settings',settings);toast('設定を保存しました');return;
     case 'home-bm':settings.homeBm=el.checked;LS.set('mywiki.settings',settings);toast('設定を保存しました');return;
     case 'home-sort':{
@@ -2942,7 +2964,7 @@ document.addEventListener('paste',e=>{
   if(!ed||ed.preview)return;
   if(e.target.closest&&e.target.closest('.float-panel,.modal-back'))return;
   const cd=e.clipboardData;if(!cd)return;
-  if(ed.secClip&&!(cd.files&&cd.files.length)&&!(e.target.closest&&e.target.closest('input,textarea,.rich,.cap-rich,[contenteditable="true"]'))){e.preventDefault();pasteSec();return}
+  if(window.clipG&&!(cd.files&&cd.files.length)&&!(e.target.closest&&e.target.closest('input,textarea,.rich,.cap-rich,[contenteditable="true"]'))){e.preventDefault();pasteAny();return}
   const inRich=e.target.closest&&e.target.closest('.rich,.cap-rich');
   let imgs=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
   if(!imgs.length&&cd.items)imgs=[...cd.items].filter(i=>i.kind==='file'&&/^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);
@@ -2983,6 +3005,7 @@ $('#subbar').innerHTML=`
   <button class="tb ico" data-act="tb-video" title="映像" aria-label="映像">${ic('video',18)}</button>
   <button class="tb ico" data-act="tb-audio" title="音声" aria-label="音声">${ic('mic',18)}</button>
   <span class="tb-sep"></span>
+  <button class="tb ico" data-act="tb-table" title="表を挿入" aria-label="表">${ic('table',18)}</button>
   <button class="tb ico" data-act="tb-text" title="文字変更（色・太字・斜体・下線・大きさ）" aria-label="文字変更">${ic('type',18)}</button>
   <button class="tb ico" data-act="tb-find" title="検索と置き換え (Ctrl+H)" aria-label="検索と置き換え">${ic('search',18)}</button>
   <button class="tb ico" data-act="tb-preview" title="プレビュー (Ctrl+P)" aria-label="プレビュー">${ic('eye',18)}</button>
@@ -3000,6 +3023,7 @@ $('#subbar').addEventListener('click',e=>{
     case 'tb-video':pickFile('video');break;
     case 'tb-audio':pickFile('audio');break;
     case 'tb-text':openTextPanel();break;
+    case 'tb-table':openTableModal();break;
     case 'tb-preview':startPreview();break;
     case 'tb-undo':undo();break;
     case 'tb-redo':redo();break;
@@ -3035,9 +3059,9 @@ document.addEventListener('beforeinput',e=>{
 });
 
 /* ================= ページバー ================= */
-const BAR_DEFS={home:{n:'ホーム'},back:{n:'戻る'},fwd:{n:'進む'},search:{n:'検索'},tabs:{n:'タブ'},new:{n:'ページ作成'},bookmarks:{n:'ブックマーク'},history:{n:'履歴'},settings:{n:'設定'},guide:{n:'使い方'},fullscreen:{n:'全画面表示'},trash:{n:'ゴミ箱'},articles:{n:'すべての記事'},space:{n:'空白'},more:{n:'その他（︙）'}};
+const BAR_DEFS={home:{n:'ホーム'},back:{n:'戻る'},fwd:{n:'進む'},search:{n:'検索'},tabs:{n:'タブ'},new:{n:'ページ作成'},bookmarks:{n:'ブックマーク'},history:{n:'履歴'},settings:{n:'設定'},guide:{n:'使い方'},fullscreen:{n:'全画面表示'},trash:{n:'ゴミ箱'},articles:{n:'すべての記事'},space:{n:'空白'},more:{n:'その他'},newtab:{n:'新しいタブ'}};
 const BAR_DEFAULT=['home','back','fwd','search','tabs','new','bookmarks','history','settings'];
-const BAR_ICON={home:'home',back:'left',fwd:'right',search:'search',new:'plus',bookmarks:'star',history:'clock',settings:'gear',guide:'help',fullscreen:'full',trash:'trash',articles:'book',more:'dots'};
+const BAR_ICON={home:'home',back:'left',fwd:'right',search:'search',new:'plusPen',bookmarks:'star',history:'clock',settings:'gear',guide:'help',fullscreen:'full',trash:'trash',articles:'book',more:'dots',newtab:'plusSq'};
 const BAR_HREF={trash:'#/trash',articles:'#/articles',new:'#/new',bookmarks:'#/bookmarks',history:'#/history',settings:'#/settings',guide:'#/guide'};
 const isVertical=()=>{const p=currentPos();return p==='left'||p==='right'};
 function currentPos(){return ['top','bottom','left','right'].includes(settings.barPos)?settings.barPos:'top'}
@@ -3054,6 +3078,7 @@ function barItemHTML(id){
     case 'back':return btn('back','1つ前のページに戻る');
     case 'fwd':return btn('fwd','次のページに進む');
     case 'fullscreen':return btn('fullscreen','全画面表示の切り替え');
+    case 'newtab':return btn('newtab','新しいタブを開く');
     case 'more':return `<span class="bar-it more-wrap">${btn('more','バーにないボタンを表示')}</span>`;
     case 'space':return `<span class="bar-it bar-gap" aria-hidden="true"></span>`;
     case 'search':return `<div class="bar-it bar-search" id="barSearchSlot"></div>`;
@@ -3149,7 +3174,7 @@ function applyBar(){
 }
 function applyBarSettings(){
   if(PANE){document.body.classList.add('pane');return}
-  document.documentElement.style.setProperty('--bsc',String(Math.max(.7,Math.min(1.8,+settings.barScale||1))));
+  document.documentElement.style.setProperty('--bsc',String(Math.max(.3,Math.min(1.8,+settings.barScale||1))));
   const pos=currentPos(),b=document.body;
   ['top','bottom','left','right'].forEach(p=>b.classList.toggle('bar-'+p,p===pos));
   const arrow=settings.barMode==='arrow';
@@ -3328,6 +3353,7 @@ window.addEventListener('scroll',()=>{
       case 'fwd':if(curDepth<maxDepth)history.forward();break;
       case 'fullscreen':toggleFullscreen();break;
       case 'more':toggleMore(bb);break;
+      case 'newtab':newTabOpen();break;
     }
   });
   $('#toTopBtn').innerHTML=ic('up');
@@ -3412,7 +3438,7 @@ renderTabs=function(){
     return grid
       ?`<li class="tab-card${t.id===activeTab?' on':''}" data-tid="${t.id}"><div class="tc-h">${nm}${pinBtn(t)}${x}</div><div class="tp" data-act="tab-open" data-id="${t.id}">${tpf(t)}</div></li>`
       :`<li class="tab-row${t.id===activeTab?' on':''}" data-tid="${t.id}">${nm}<div class="tp" data-act="tab-open" data-id="${t.id}">${tpf(t)}</div>${pinBtn(t)}${x}</li>`};
-  $('#view').innerHTML=`<div class="page"><div class="page-head"><h1 class="h1">タブ</h1><div class="head-btns"><button type="button" class="icon-btn" data-yu="view" title="表示方法を切り替え">${grid?'<b style="font-size:22px">≡</b>':ic('grid4',22)}</button><button type="button" class="icon-btn danger" data-act="tab-del-all" title="すべて削除" ${tabs.length?'':'disabled'}>${ic('trash',22)}</button><button type="button" class="icon-btn" data-act="tab-add" title="新しく追加">${ic('plus',22)}</button><button type="button" class="icon-btn" data-act="split-open" title="分割表示">${ic('split',22)}</button></div></div>${
+  $('#view').innerHTML=`<div class="page"><div class="page-head"><h1 class="h1">タブ</h1><div class="head-btns"><button type="button" class="icon-btn" data-act="tab-add" title="新しく追加">${ic('plus',22)}</button><button type="button" class="icon-btn danger" data-act="tab-del-all" title="すべて削除" ${tabs.length?'':'disabled'}>${ic('trash',22)}</button><button type="button" class="icon-btn" data-yu="view" title="表示方法を切り替え">${grid?'<b style="font-size:22px">≡</b>':ic('grid4',22)}</button><button type="button" class="icon-btn" data-act="split-open" title="分割表示">${ic('split',22)}</button></div></div>${
     tabs.length?`<ul class="${grid?'tab-grid':'tab-list'}">${tabs.map(one).join('')}</ul>`:'<div class="empty" style="padding:30px 0">タブはありません</div>'}<div class="add-row"><button type="button" class="add-sec" data-act="tab-add">${ic('plus',20)} 新しく追加</button><button type="button" class="add-sec" data-act="split-open">分割表示</button></div></div>`;
 };
 const _del=tabDel;
@@ -3488,8 +3514,17 @@ GUIDE.sections.splice(5,0,{heading:'タブの新機能',media:[],html:[
 
 <style>
 .more-wrap{position:relative;flex:none}
-@keyframes fabIn{from{opacity:0;transform:translateY(14px) scale(.7)}to{opacity:1;transform:none}}
-.fab-menu.anim .fab-it{animation:fabIn .24s cubic-bezier(.2,.8,.3,1) both}
+.h-group .h-word{flex:1 1 auto;max-width:none}
+.add-sec{position:relative}
+.paste-mini{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--sub)}
+.paste-mini:hover{background:var(--hover);color:var(--text)}
+.rich table,.rich-view table{border-collapse:collapse;width:100%;margin:8px 0}
+.rich td,.rich th,.rich-view td,.rich-view th{border:1px solid var(--border);padding:6px 10px;text-align:left;vertical-align:top;min-width:40px}
+.rich th,.rich-view th{background:var(--input);font-weight:700}
+@keyframes fabIn{from{opacity:0}to{opacity:1}}
+@keyframes fabOut{from{opacity:1}to{opacity:0}}
+.fab-menu.out .fab-it{animation:fabOut .22s ease both}
+.fab-menu.anim .fab-it{animation:fabIn .25s ease both}
 .fab-menu.anim .fab-it:nth-child(2){animation-delay:.04s}.fab-menu.anim .fab-it:nth-child(3){animation-delay:.08s}.fab-menu.anim .fab-it:nth-child(4){animation-delay:.12s}.fab-menu.anim .fab-it:nth-child(5){animation-delay:.16s}.fab-menu.anim .fab-it:nth-child(6){animation-delay:.2s}
 .more-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:310;display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:160px}
 body.bar-bottom .more-pop{top:auto;bottom:calc(100% + 8px)}
@@ -3515,18 +3550,141 @@ document.addEventListener('click',e=>{
   const pop=e.target.closest('.more-pop');
   if(!pop||e.target.closest('a,[data-bar]'))setTimeout(()=>$$('.more-pop').forEach(x=>x.remove()),0);
 });
+window.clipG=null;
 window.copySec=function(el){
   if(!ed)return;commit();
   const s=ed.a.sections[+el.closest('.section').dataset.i];if(!s)return;
-  ed.secClip={sid:s.sid,data:JSON.parse(JSON.stringify(s))};
-  toast('目次をコピーしました（Ctrl+Vで下に複製）');
+  window.clipG={kind:'sec',sid:s.sid,data:JSON.parse(JSON.stringify(s))};
+  toast('目次をコピーしました');
+};
+window.pasteSecAt=function(pos){
+  if(!ed||!clipG||clipG.kind!=='sec'){toast('コピーした目次がありません');return}
+  commit();
+  const n=JSON.parse(JSON.stringify(clipG.data));n.sid=uid();n.media.forEach(m=>{m.mid=uid()});
+  ed.a.sections.splice(pos,0,n);ed.placing=null;renderEditor();commit();toast('目次を追加しました');
 };
 window.pasteSec=function(){
-  if(!ed||!ed.secClip)return;commit();
-  let i=ed.a.sections.findIndex(s=>s.sid===ed.secClip.sid);if(i<0)i=ed.a.sections.length-1;
-  const n=JSON.parse(JSON.stringify(ed.secClip.data));n.sid=uid();n.media.forEach(m=>{m.mid=uid()});
-  ed.a.sections.splice(i+1,0,n);ed.placing=null;renderEditor();commit();toast('目次を複製しました');
+  if(!ed||!clipG||clipG.kind!=='sec')return;
+  let i=ed.a.sections.findIndex(s=>s.sid===clipG.sid);if(i<0)i=ed.a.sections.length-1;
+  pasteSecAt(i+1);
 };
+const artSnap=a=>({title:a.title,sections:JSON.parse(JSON.stringify(a.sections.map(s=>({heading:s.heading,html:s.html,media:s.media}))))});
+window.copyArt=function(){if(!ed)return;commit();window.clipG={kind:'art',data:artSnap(ed.a)};toast('記事全体をコピーしました')};
+window.copyArtId=function(id){const a=getArticle(id);if(!a)return;window.clipG={kind:'art',data:artSnap(a)};toast('記事「'+a.title+'」をコピーしました')};
+window.pasteArt=async function(){
+  if(!ed||!clipG||clipG.kind!=='art'){toast('コピーした記事がありません');return}
+  const d=clipG.data;
+  const ok=await confirmDialog({title:'記事を置き換えますか？',message:'いまの編集内容が、コピーした記事「'+d.title+'」の内容に置き換わります。',okText:'置き換える',danger:true});
+  if(ok!==true||!ed)return;
+  commit();
+  ed.a.title=d.title;
+  ed.a.sections=JSON.parse(JSON.stringify(d.sections)).map(s=>({sid:uid(),heading:s.heading,html:s.html,media:s.media.map(m=>({...m,mid:uid()}))}));
+  ed.placing=null;renderEditor();commit();toast('記事を置き換えました');
+};
+window.pasteAny=function(){if(!clipG){toast('コピーしたものがありません');return}if(clipG.kind==='art')pasteArt();else pasteSec()};
+window.settingsResetAll=async function(){
+  const ok=await confirmDialog({title:'すべての設定をリセットしますか？',message:'文字サイズ・フォント・背景・ページバー・ホーム画面などの設定を初期に戻します。記事・ブックマーク・履歴は消えません。',okText:'リセットする',danger:true});
+  if(ok!==true)return;
+  settings=Object.assign({},DEFAULT_SETTINGS,{lastBackup:settings.lastBackup});LS.set('mywiki.settings',settings);
+  applyTheme();applyFont();applyFontFamily();applyBg();applyBarSettings();renderLogos();applyTitle();applyBrand(document.body);rerenderSettings();toast('設定をリセットしました');
+};
+window.newTabOpen=function(){const t={id:uid(),h:'#/'};tabs.push(t);activeTab=t.id;saveTabs();navigate('#/')};
+/* 画像を軽くする／ファイル共有 */
+const shrinkImg=src=>new Promise(res=>{
+  if(!/^data:image\/(png|jpe?g|webp|bmp)/i.test(src))return res(src);
+  const im=new Image();im.onerror=()=>res(src);
+  im.onload=()=>{
+    const r=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.naturalWidth*r));c.height=Math.max(1,Math.round(im.naturalHeight*r));
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    try{const o=c.toDataURL('image/jpeg',.72);res(o.length<src.length*.9?o:src)}catch{res(src)}
+  };
+  im.src=src;
+});
+window.slimJson=async function(json){
+  const d=JSON.parse(json);
+  for(const a of d.articles||[])for(const sc of a.sections||[])for(const m of sc.media||[])if(m.type==='image'&&typeof m.src==='string')m.src=await shrinkImg(m.src);
+  if(d.assets&&d.assets.bg)d.assets.bg=await shrinkImg(d.assets.bg);
+  return JSON.stringify(d);
+};
+window.shareFile=async function(ids,light){
+  let {json,name}=buildExport(ids,light);
+  if(xferImg){toast('画像を圧縮しています…');try{json=await slimJson(json)}catch{}}
+  let files=[];
+  try{if(window.CompressionStream){const b=await gzipText(json);files.push(new File([b],name+'.gz',{type:'application/gzip'}))}}catch{}
+  files.push(new File([json],name,{type:'application/json'}));
+  const f=files.find(x=>navigator.canShare&&navigator.canShare({files:[x]}));
+  if(!f){toast('この端末・ブラウザではファイル共有に対応していません。エクスポートをお使いください');return}
+  try{await navigator.share({files:[f],title:siteName()+'のデータ'})}catch(e){if(!e||e.name!=='AbortError')toast('共有できませんでした')}
+};
+/* 表 */
+window.openTableModal=function(){
+  if(!getRange()){toast('先に、表を入れたい本文中の位置をクリックしてください');return}
+  const box=document.createElement('div');box.className='modal-box';
+  box.innerHTML=`<button type="button" class="modal-x icon-btn" aria-label="閉じる">${ic('x')}</button><h3>表を作る</h3><div class="row" style="margin-bottom:10px"><label class="lbl" style="margin:0">行</label><input id="tbR" type="number" class="m-input" min="1" max="30" value="4" style="width:80px"><label class="lbl" style="margin:0">列</label><input id="tbC" type="number" class="m-input" min="1" max="8" value="2" style="width:80px"></div><label class="chk-row"><input type="checkbox" id="tbH" class="chk blue" checked>左の列を見出しにする</label><div class="row end" style="margin-top:12px"><button type="button" class="btn primary" id="tbGo">挿入</button></div>`;
+  const close=openModal(box);
+  $('#tbGo',box).onclick=()=>{
+    const R=Math.max(1,Math.min(30,+$('#tbR',box).value||4)),C=Math.max(1,Math.min(8,+$('#tbC',box).value||2)),H=$('#tbH',box).checked;
+    let h='<table><tbody>';
+    for(let i=0;i<R;i++){h+='<tr>';for(let j=0;j<C;j++)h+=(H&&j===0?'<th><br></th>':'<td><br></td>');h+='</tr>'}
+    h+='</tbody></table><br>';
+    close();
+    const r=getRange();if(!r)return;const rich=richOf(r);if(!rich)return;
+    rich.focus();const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+    document.execCommand('insertHTML',false,h);commit();
+  };
+};
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'||!ed||ed.preview)return;
+  const sel=getSelection(),nd=sel&&sel.anchorNode,el=nd&&(nd.nodeType===1?nd:nd.parentElement);
+  const c=el&&el.closest('#editor .rich td,#editor .rich th');if(!c)return;
+  e.preventDefault();
+  const cells=[...c.closest('table').querySelectorAll('td,th')];
+  let n=cells[cells.indexOf(c)+(e.shiftKey?-1:1)];
+  if(!n&&!e.shiftKey){const tr=c.closest('tr'),nt=tr.cloneNode(true);nt.querySelectorAll('td,th').forEach(x=>{x.innerHTML='<br>'});tr.after(nt);n=nt.firstElementChild;commitSoon()}
+  if(n){const r=document.createRange();r.selectNodeContents(n);r.collapse(true);sel.removeAllRanges();sel.addRange(r)}
+});
+/* 編集画面へ移るとき、見ていた目次の位置から始める */
+document.addEventListener('click',e=>{
+  const a=e.target.closest&&e.target.closest('a[href^="#/edit/"]');if(!a||ed)return;
+  const secs=$$('#view .v-sec');if(!secs.length)return;
+  let i=secs.length-1;for(let k=0;k<secs.length;k++){if(secs[k].getBoundingClientRect().bottom>90){i=k;break}}
+  window.editJump={id:a.getAttribute('href').slice(7),i};
+},true);
+const _re=renderEdit;
+renderEdit=function(id){_re(id);const j=window.editJump;window.editJump=null;if(j&&j.id===id&&j.i>0)setTimeout(()=>{const el=$$('#editor .section')[j.i];if(el)el.scrollIntoView({block:'start'})},40)};
+/* ページの名前（YUpediaの文字を置き換える。内部コードやアドレスは変えない） */
+const SKIP='.rich-view,.rich,.cap-rich,input,textarea,script,style,.art-head,.r-title,.r-snip,.hs-item,.h-word,.tab-name,.toc-link,.u-item,.dd-w,.sel-row,.tr-t,.v-sec,.diff,.ver-badge';
+window.applyBrand=function(root){
+  const n=siteName();
+  $$('.s-input').forEach(i=>{i.placeholder=n+'を検索'});
+  if(n==='YUpedia')return;
+  $$('.wm').forEach(w=>{w.textContent=n});
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),list=[];let x;
+  while((x=tw.nextNode()))list.push(x);
+  list.forEach(t=>{if(t.nodeValue.includes('YUpedia')){const p=t.parentElement;if(p&&!p.closest(SKIP))t.nodeValue=t.nodeValue.replace(/YUpedia/g,n)}});
+  if(root.querySelectorAll)root.querySelectorAll('[title],[aria-label],[placeholder]').forEach(el=>{
+    if(el.id==='siteNameInput'||el.classList.contains('s-input')||el.closest(SKIP))return;
+    ['title','aria-label','placeholder'].forEach(a=>{const v=el.getAttribute(a);if(v&&v.includes('YUpedia'))el.setAttribute(a,v.replace(/YUpedia/g,n))});
+  });
+};
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(nd=>{
+  if(nd.nodeType===1)applyBrand(nd);
+  else if(nd.nodeType===3&&siteName()!=='YUpedia'&&nd.parentElement&&!nd.parentElement.closest(SKIP)&&nd.nodeValue.includes('YUpedia'))nd.nodeValue=nd.nodeValue.replace(/YUpedia/g,siteName());
+}))).observe(document.body,{childList:true,subtree:true});
+const _ssn=saveSiteName;
+saveSiteName=function(){_ssn();renderBar();route();applyBrand(document.body)};
+const _pn=pageName;
+pageName=function(h){const r=_pn(h);return r==='YUpediaの使い方'?siteName()+'の使い方':r};
+const _sa2=showArticle;
+showArticle=function(a,o){
+  if(a===GUIDE&&siteName()!=='YUpedia'){
+    const n=siteName(),g=JSON.parse(JSON.stringify(a)),f=t=>String(t).replace(/YUpedia/g,n);
+    g.title=f(g.title);g.sections.forEach(x=>{x.heading=f(x.heading);x.html=f(x.html)});return _sa2(g,o);
+  }
+  return _sa2(a,o);
+};
+applyBrand(document.body);
 window.loadFont=function(){
   if(!assets.font)return;
   let s=document.getElementById('yuFontFace');
@@ -3553,14 +3711,18 @@ window.pickFont=function(){
   i.click();
 };
 /* 使い方：取捨選択と重要な要素の追加 */
-GUIDE.sections=GUIDE.sections.filter(s=>!['ショートカット・通知','ゴミ箱について'].includes(s.heading));
+GUIDE.sections=GUIDE.sections.filter(s=>!['ショートカット・通知','ゴミ箱について','履歴について'].includes(s.heading));
 GUIDE.sections.splice(2,0,{heading:'特に重要な使い方',media:[],html:[
   '・保存：Ctrl+Sで確定、Ctrl+Shift+Sで一時保存。30秒ごとに自動で一時保存されます。',
   '・リンク：[[記事名]]、[[記事名§目次名]]、{{目次名}}で記事や目次へのリンクを作れます。',
   '・目次のコピー：編集中、目次セクション右上のコピーマークを押し、Ctrl+Vで下に複製できます。',
   '・バックアップ：設定の「エクスポート」で定期的に保存。別の端末へは「他の端末へ共有」を使います。',
   '・削除した記事は設定の「ゴミ箱」に30日間残ります。「?」キーでショートカット一覧が開きます。',
-  '・フォントと背景の「インポート」は、押すと自分のフォント・画像を使え、もう一度押すと解除されます。背景画像のまま色も変えられます。'].join('\n')});
+  '・フォントと背景の「インポート」は、押すと自分のフォント・画像を使え、もう一度押すと解除されます。背景画像のまま色も変えられます。',
+  '・表：編集バーの表のボタンで、行数・列数を決めて挿入できます。セルの中でTabキーを押すと次のセルへ進み、最後のセルでは行が増えます。',
+  '・記事のコピー：編集画面の題名の横、記事ページ、すべての記事のコピーマークで記事全体をコピーし、編集画面の貼り付けマーク（またはCtrl+V）で置き換えられます。',
+  '・ファイル共有：「他の端末へ共有」→「共有メニューを開く」で、端末の共有メニューからデータを送れます。エクスポートは「画像を軽くする」で容量が小さくなります。',
+  '・新しいタブ：ページバーに「新しいタブ」ボタンを追加すると、押すだけで空のタブが開きます。'].join('\n')});
 })();
 </script>
 </body>
